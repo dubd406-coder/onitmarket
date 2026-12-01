@@ -24,7 +24,7 @@ export default async function CheckoutSuccessPage({
     if (service) {
       const { data } = await service
         .from("orders")
-        .select("*, listing:listings(*), buyer:profiles(*), seller:profiles(*)")
+        .select("*, listing:listings(*), buyer:profiles!orders_buyer_id_fkey(*), seller:profiles!orders_seller_id_fkey(*)")
         .eq("stripe_checkout_session_id", session_id)
         .single();
       order = (data as unknown as Order) ?? null;

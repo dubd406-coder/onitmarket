@@ -31,7 +31,7 @@ export default function EditListingPage() {
       const [{ data: listingRow }, { data: categoryRows }] = await Promise.all([
         supabase
           .from("listings")
-          .select("*, category:categories(*), seller:profiles(*), photos:listing_photos(*)")
+          .select("*, category:categories(*), seller:profiles!listings_seller_id_fkey(*), photos:listing_photos(*)")
           .eq("id", params.id)
           .single(),
         supabase.from("categories").select("*").order("name"),

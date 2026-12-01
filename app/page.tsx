@@ -14,7 +14,7 @@ async function getFeaturedListings(): Promise<Listing[]> {
     if (!supabase) return DEMO_LISTINGS;
     const { data, error } = await supabase
       .from("listings")
-      .select("*, category:categories(*), seller:profiles(*), photos:listing_photos(*)")
+      .select("*, category:categories(*), seller:profiles!listings_seller_id_fkey(*), photos:listing_photos(*)")
       .eq("status", "active")
       .order("created_at", { ascending: false })
       .limit(6);

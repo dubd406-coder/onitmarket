@@ -41,14 +41,14 @@ async function getListing(id: string): Promise<Listing | null> {
   if (!supabase) return null;
   const { data, error } = await supabase
     .from("listings")
-    .select("*, category:categories(*), seller:profiles(*), photos:listing_photos(*), winner:profiles!listings_auction_winner_id_fkey(*)")
+    .select("*, category:categories(*), seller:profiles!listings_seller_id_fkey(*), photos:listing_photos(*), winner:profiles!listings_auction_winner_id_fkey(*)")
     .eq("id", id)
     .single();
   if (!error && data) return data as unknown as Listing;
   // Fallback when migration 002 hasn't been applied yet (no winner join).
   const retry = await supabase
     .from("listings")
-    .select("*, category:categories(*), seller:profiles(*), photos:listing_photos(*)")
+    .select("*, category:categories(*), seller:profiles!listings_seller_id_fkey(*), photos:listing_photos(*)")
     .eq("id", id)
     .single();
   if (retry.error || !retry.data) return null;

@@ -34,7 +34,7 @@ export default async function OrderDetailPage({
 
   const { data, error } = await supabase
     .from("orders")
-    .select("*, listing:listings(*), buyer:profiles(*), seller:profiles(*)")
+    .select("*, listing:listings(*), buyer:profiles!orders_buyer_id_fkey(*), seller:profiles!orders_seller_id_fkey(*)")
     .eq("id", id)
     .single();
   // RLS only lets the buyer or seller read the order — everyone else
