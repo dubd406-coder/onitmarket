@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCurrentUser, getServerSupabase, isSupabaseConfigured } from "@/lib/supabase-server";
+import { isStripeConfigured } from "@/lib/stripe";
 import {
   DEMO_ART,
   DEMO_BIDS,
@@ -19,7 +20,7 @@ import {
   tradeTypeLabel,
 } from "@/lib/auction";
 import { finalizeAuctionIfEnded } from "@/lib/auction-server";
-import type { Bid, Listing, Offer, TradeProposal } from "@/lib/types";
+import type { Bid, Listing, Offer, Order, TradeProposal } from "@/lib/types";
 import OfferForm from "@/components/OfferForm";
 import MessageBox from "@/components/MessageBox";
 import Countdown from "@/components/Countdown";
@@ -27,6 +28,7 @@ import BidForm from "@/components/BidForm";
 import BidHistory from "@/components/BidHistory";
 import TradeForm from "@/components/TradeForm";
 import TradeActions from "@/components/TradeActions";
+import PayNowButton from "@/components/PayNowButton";
 
 export const dynamic = "force-dynamic";
 
@@ -124,6 +126,30 @@ export default async function ListingDetailPage({
       .limit(1)
       .single();
     myOffer = (data as unknown as Offer) ?? null;
+  }
+
+  // If I won this auction, is there already a (live) order for it?
+  // Null when migration 003 hasn't run yet — the query just errors.
+  let myOrder: Order | null = null;
+  if (
+    user &&
+    !isOwner &&
+    !isDemo &&
+    isSupabaseConfigured() &&
+    listing.listing_type === "auction" &&
+    listing.auction_winner_id === user.id
+  ) {
+    const supabase = (await getServerSupabase())!;
+    const { data } = await supabase
+      .from("orders")
+      .select("*")
+      .eq("listing_id", listing.id)
+      .eq("buyer_id", user.id)
+      .in("status", ["pending", "paid", "shipped", "delivered", "completed"])
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .single();
+    myOrder = (data as unknown as Order) ?? null;
   }
 
   const photos = (listing.photos ?? []).sort((a, b) => a.position - b.position);
@@ -286,6 +312,44 @@ export default async function ListingDetailPage({
               )}
             </div>
 
+            {!isAuction && !isOwner && !isDemo && listing.status === "active" && listing.price_cents !== null && (
+              <div className="card">
+                <h3>Buy now</h3>
+                {user ? (
+                  !isStripeConfigured() ? (
+                    <p className="muted">
+                      Payments aren&apos;t connected yet — card checkout will
+                      be available once Stripe is set up.
+                    </p>
+                  ) : listing.seller?.stripe_onboarding_complete ? (
+                    <>
+                      <p>
+                        Pay {formatPrice(listing.price_cents)} by card —
+                        secure checkout with Stripe.
+                      </p>
+                      <PayNowButton
+                        listingId={listing.id}
+                        label={`Buy now — ${formatPrice(listing.price_cents)}`}
+                      />
+                    </>
+                  ) : (
+                    <p className="muted">
+                      The seller hasn&apos;t set up payments yet, so card
+                      checkout isn&apos;t available for this listing. Message
+                      them to arrange another way to pay.
+                    </p>
+                  )
+                ) : (
+                  <p className="muted">
+                    <Link href="/auth/sign-in" style={{ fontWeight: 800, textDecoration: "underline" }}>
+                      Sign in
+                    </Link>{" "}
+                    to buy this item.
+                  </p>
+                )}
+              </div>
+            )}
+
             {isAuction && (
               <div className="card">
                 <h3>Timed auction</h3>
@@ -343,13 +407,47 @@ export default async function ListingDetailPage({
                       </p>
                     )}
                     {user && top?.bidder_id === user.id && (
-                      <p>
-                        You won! Check your{" "}
-                        <Link href="/notifications" style={{ fontWeight: 800, textDecoration: "underline" }}>
-                          notifications
-                        </Link>{" "}
-                        and messages to arrange pickup or shipping with the seller.
-                      </p>
+                      <>
+                        <p className="form-ok" style={{ fontSize: 15 }}>
+                          You won! Pay for your item below, then message the
+                          seller to arrange pickup or shipping.
+                        </p>
+                        {myOrder ? (
+                          myOrder.status === "pending" ? (
+                            <p className="muted">
+                              Payment in progress —{" "}
+                              <Link href={`/orders/${myOrder.id}`} style={{ fontWeight: 800, textDecoration: "underline" }}>
+                                view your order
+                              </Link>
+                              .
+                            </p>
+                          ) : (
+                            <p className="form-ok">
+                              Paid ✓ —{" "}
+                              <Link href={`/orders/${myOrder.id}`} style={{ fontWeight: 800, textDecoration: "underline" }}>
+                                view your order
+                              </Link>
+                              .
+                            </p>
+                          )
+                        ) : !isStripeConfigured() ? (
+                          <p className="muted">
+                            Payments aren&apos;t connected yet — card checkout
+                            will be available once Stripe is set up.
+                          </p>
+                        ) : listing.seller?.stripe_onboarding_complete ? (
+                          <PayNowButton
+                            listingId={listing.id}
+                            label={`Pay now — ${formatPrice(top.amount_cents)}`}
+                          />
+                        ) : (
+                          <p className="muted">
+                            The seller hasn&apos;t set up payments yet, so
+                            card checkout isn&apos;t available. Message them
+                            to arrange another way to pay.
+                          </p>
+                        )}
+                      </>
                     )}
                   </>
                 )}

@@ -63,7 +63,7 @@ export async function finalizeAuctionIfEnded(
     user_id: winner.bidder_id,
     type: "auction-won",
     title: `You won the auction for "${listing.title}"!`,
-    body: `Your bid of ${price} was the highest when the clock ran out. Message the seller to arrange pickup or shipping.`,
+    body: `Your bid of ${price} was the highest when the clock ran out. Pay for it with the Pay now button on the listing page, then message the seller to arrange pickup or shipping.`,
     listing_id: listing.id,
     link: `/listings/${listing.id}`,
   });
@@ -71,7 +71,7 @@ export async function finalizeAuctionIfEnded(
     listing_id: listing.id,
     sender_id: listing.seller_id,
     recipient_id: winner.bidder_id,
-    body: `You won the auction for "${listing.title}" with a bid of ${price}! Let's arrange pickup or shipping and payment.`,
+    body: `You won the auction for "${listing.title}" with a bid of ${price}! Pay for it with the Pay now button on the listing page, then let's arrange pickup or shipping.`,
   });
 
   const { data: winnerProfile } = await service

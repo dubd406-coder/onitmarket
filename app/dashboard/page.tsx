@@ -1,14 +1,22 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentProfile, getCurrentUser, getServerSupabase, isSupabaseConfigured } from "@/lib/supabase-server";
+import { isStripeConfigured } from "@/lib/stripe";
 import { formatPrice } from "@/lib/demo-data";
 import { tradeStatusLabel, tradeTypeLabel } from "@/lib/auction";
 import { finalizeAuctionIfEnded } from "@/lib/auction-server";
 import type { Listing, Offer, TradeProposal } from "@/lib/types";
+import OnboardingButton from "@/components/OnboardingButton";
+import PayNowButton from "@/components/PayNowButton";
 
 export const dynamic = "force-dynamic";
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ onboarding?: string }>;
+}) {
+  const { onboarding } = await searchParams;
   if (!isSupabaseConfigured()) {
     return (
       <section className="section white">
@@ -45,6 +53,18 @@ export default async function DashboardPage() {
     .select("*, category:categories(*), photos:listing_photos(*)")
     .eq("auction_winner_id", user.id)
     .order("updated_at", { ascending: false });
+
+  // Live orders on auctions I won (null when migration 003 hasn't run).
+  const { data: wonOrders } = await supabase
+    .from("orders")
+    .select("id, listing_id, status")
+    .eq("buyer_id", user.id)
+    .in("status", ["pending", "paid", "shipped", "delivered", "completed"]);
+  const orderByListing = new Map(
+    ((wonOrders ?? []) as { id: string; listing_id: string; status: string }[]).map(
+      (o) => [o.listing_id, o] as const
+    )
+  );
 
   const { data: receivedTrades } = await supabase
     .from("trade_proposals")
@@ -98,6 +118,9 @@ export default async function DashboardPage() {
           <Link className="btn ghost" href="/offers">
             All offers
           </Link>
+          <Link className="btn ghost" href="/orders">
+            Orders
+          </Link>
           <Link className="btn ghost" href="/messages">
             Messages
           </Link>
@@ -105,6 +128,49 @@ export default async function DashboardPage() {
             Sign out
           </Link>
         </div>
+
+        {onboarding === "complete" && (
+          <div className="notice" style={{ marginBottom: 24 }}>
+            🎉 Payments are set up — buyers can now pay you by card.
+          </div>
+        )}
+        {onboarding === "incomplete" && (
+          <div className="notice" style={{ marginBottom: 24 }}>
+            Your Stripe onboarding isn&apos;t finished yet — open payments
+            below to continue where you left off.
+          </div>
+        )}
+        {onboarding === "error" && (
+          <div className="notice" style={{ marginBottom: 24 }}>
+            Something went wrong checking your Stripe account. Try setting
+            up payments again below.
+          </div>
+        )}
+
+        {!profile?.stripe_onboarding_complete ? (
+          <div className="card" style={{ marginBottom: 24 }}>
+            <h3 style={{ marginTop: 0 }}>Get paid 💳</h3>
+            {isStripeConfigured() ? (
+              <>
+                <p className="muted">
+                  Connect Stripe to receive card payments from buyers. ONIT
+                  takes a small platform fee on each sale and the rest goes
+                  straight to your connected Stripe account.
+                </p>
+                <OnboardingButton />
+              </>
+            ) : (
+              <p className="muted">
+                Payments aren&apos;t connected yet — add your Stripe keys
+                (see SETUP.md) to enable payouts.
+              </p>
+            )}
+          </div>
+        ) : (
+          <p className="form-ok" style={{ marginBottom: 24 }}>
+            ✓ Payments set up — buyers can pay you by card.
+          </p>
+        )}
 
         <h3>Your listings ({listings.length})</h3>
         {listings.length === 0 ? (
@@ -218,9 +284,17 @@ export default async function DashboardPage() {
                       : "—"}
                   </td>
                   <td>
-                    <Link className="btn ghost small" href={`/listings/${l.id}`}>
-                      View
-                    </Link>
+                    {(() => {
+                      const o = orderByListing.get(l.id);
+                      if (o) {
+                        return (
+                          <Link className="btn ghost small" href={`/orders/${o.id}`}>
+                            {o.status === "pending" ? "Payment pending" : "View order"}
+                          </Link>
+                        );
+                      }
+                      return <PayNowButton listingId={l.id} label="Pay now" />;
+                    })()}
                   </td>
                 </tr>
               ))}

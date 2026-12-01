@@ -24,6 +24,10 @@ export interface Profile {
   bio: string | null;
   location: string | null;
   created_at: string;
+  /** Stripe Connect Express account id (Phase 2); null until onboarding starts. */
+  stripe_account_id?: string | null;
+  /** True once Stripe reports the Connect account can take charges. */
+  stripe_onboarding_complete?: boolean;
 }
 
 export interface ListingPhoto {
@@ -137,6 +141,56 @@ export interface AppNotification {
   read_at: string | null;
   created_at: string;
   listing?: Listing | null;
+}
+
+export type OrderStatus =
+  | "pending"
+  | "paid"
+  | "shipped"
+  | "delivered"
+  | "completed"
+  | "cancelled"
+  | "refunded";
+
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  pending: "Payment pending",
+  paid: "Paid",
+  shipped: "Shipped",
+  delivered: "Delivered",
+  completed: "Completed",
+  cancelled: "Cancelled",
+  refunded: "Refunded",
+};
+
+/** The ordered steps of a successful order, for timelines. */
+export const ORDER_FLOW: OrderStatus[] = [
+  "paid",
+  "shipped",
+  "delivered",
+  "completed",
+];
+
+export interface Order {
+  id: string;
+  listing_id: string;
+  buyer_id: string;
+  seller_id: string;
+  /** Full amount the buyer pays. */
+  amount_cents: number;
+  /** ONIT platform fee (PLATFORM_FEE_PERCENT of amount_cents). */
+  platform_fee_cents: number;
+  /** What the seller receives (amount - fee). */
+  seller_amount_cents: number;
+  currency: string;
+  status: OrderStatus;
+  stripe_checkout_session_id: string | null;
+  stripe_payment_intent_id: string | null;
+  stripe_receipt_url: string | null;
+  created_at: string;
+  updated_at: string;
+  listing?: Listing | null;
+  buyer?: Profile | null;
+  seller?: Profile | null;
 }
 
 /** Listing shape used by forms (create / edit). */

@@ -1,0 +1,245 @@
+import { NextResponse } from "next/server";
+import { getStripe, isStripeConfigured, platformFeeCents } from "@/lib/stripe";
+import {
+  getCurrentUser,
+  getServiceSupabase,
+  isSupabaseConfigured,
+} from "@/lib/supabase-server";
+import type { Listing } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * POST /api/stripe/checkout — start a card payment for a listing.
+ * Body: { listing_id }.
+ *
+ * - Sale listings: buyer pays the list price.
+ * - Auctions: only the winning bidder may pay, for the winning bid.
+ * Creates a pending `orders` row first, then a Stripe Checkout
+ * Session (destination charge: the platform fee stays with ONIT,
+ * the rest goes to the seller's Connect account). Returns the
+ * Checkout URL to redirect the buyer to.
+ */
+export async function POST(request: Request) {
+  const stripe = getStripe();
+  if (!isStripeConfigured() || !stripe) {
+    return NextResponse.json(
+      {
+        error:
+          "Payments aren't connected yet. Add your Stripe keys (see SETUP.md) to enable checkout.",
+      },
+      { status: 503 }
+    );
+  }
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json(
+      { error: "Supabase isn't connected yet." },
+      { status: 503 }
+    );
+  }
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json(
+      { error: "Sign in to pay for a listing." },
+      { status: 401 }
+    );
+  }
+
+  let listingId: string;
+  try {
+    const body = await request.json();
+    listingId = String(body.listing_id ?? "");
+  } catch {
+    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
+  if (!listingId) {
+    return NextResponse.json(
+      { error: "Missing listing_id." },
+      { status: 400 }
+    );
+  }
+
+  const service = getServiceSupabase();
+  if (!service) {
+    return NextResponse.json(
+      { error: "Supabase isn't configured." },
+      { status: 503 }
+    );
+  }
+
+  const { data: listingRow, error: listingError } = await service
+    .from("listings")
+    .select("*")
+    .eq("id", listingId)
+    .single();
+  if (listingError || !listingRow) {
+    return NextResponse.json(
+      { error: "Listing not found." },
+      { status: 404 }
+    );
+  }
+  const listing = listingRow as unknown as Listing;
+
+  if (listing.seller_id === user.id) {
+    return NextResponse.json(
+      { error: "You can't buy your own listing." },
+      { status: 403 }
+    );
+  }
+
+  // Work out what the buyer owes and whether this purchase is allowed.
+  let amountCents: number;
+  let lineName: string;
+  if (listing.listing_type === "auction") {
+    if (listing.auction_winner_id !== user.id) {
+      return NextResponse.json(
+        { error: "Only the auction winner can pay for this listing." },
+        { status: 403 }
+      );
+    }
+    if (listing.status !== "sold" || !listing.current_bid_cents) {
+      return NextResponse.json(
+        { error: "This auction hasn't been finalized yet." },
+        { status: 400 }
+      );
+    }
+    amountCents = listing.current_bid_cents;
+    lineName = `Auction win: ${listing.title}`;
+  } else if (listing.listing_type === "sale") {
+    if (listing.status !== "active") {
+      return NextResponse.json(
+        { error: "This listing is no longer for sale." },
+        { status: 400 }
+      );
+    }
+    if (listing.price_cents === null) {
+      return NextResponse.json(
+        { error: "This listing has no price — make an offer instead." },
+        { status: 400 }
+      );
+    }
+    amountCents = listing.price_cents;
+    lineName = listing.title;
+  } else {
+    return NextResponse.json(
+      {
+        error:
+          "This is a trade/work listing — it can't be paid for by card. Propose a trade or work exchange instead.",
+      },
+      { status: 400 }
+    );
+  }
+
+  // The seller must have finished Stripe Connect onboarding, or the
+  // money has nowhere to go.
+  const { data: sellerProfile } = await service
+    .from("profiles")
+    .select("stripe_account_id, stripe_onboarding_complete")
+    .eq("id", listing.seller_id)
+    .single();
+  const sellerAccountId = (sellerProfile as { stripe_account_id?: string | null } | null)
+    ?.stripe_account_id;
+  const sellerReady = Boolean(
+    (sellerProfile as { stripe_onboarding_complete?: boolean } | null)
+      ?.stripe_onboarding_complete
+  );
+  if (!sellerAccountId || !sellerReady) {
+    return NextResponse.json(
+      {
+        error:
+          "The seller hasn't set up payments yet, so card checkout isn't available for this listing. Message them to arrange another way to pay.",
+      },
+      { status: 400 }
+    );
+  }
+
+  // One live order per listing — don't let two buyers race to pay.
+  const { data: existingOrders } = await service
+    .from("orders")
+    .select("id, status")
+    .eq("listing_id", listing.id)
+    .in("status", ["pending", "paid", "shipped", "delivered", "completed"]);
+  if (existingOrders && existingOrders.length > 0) {
+    return NextResponse.json(
+      { error: "This listing already has an order in progress." },
+      { status: 409 }
+    );
+  }
+
+  const feeCents = platformFeeCents(amountCents);
+  const sellerCents = amountCents - feeCents;
+  const currency = (listing.currency ?? "USD").toLowerCase();
+
+  // Pending order first, so the webhook can match the payment to it.
+  const { data: orderRows, error: orderError } = await service
+    .from("orders")
+    .insert({
+      listing_id: listing.id,
+      buyer_id: user.id,
+      seller_id: listing.seller_id,
+      amount_cents: amountCents,
+      platform_fee_cents: feeCents,
+      seller_amount_cents: sellerCents,
+      currency: listing.currency ?? "USD",
+      status: "pending",
+    })
+    .select("id")
+    .limit(1);
+  if (orderError || !orderRows || orderRows.length === 0) {
+    return NextResponse.json(
+      { error: orderError?.message ?? "Couldn't create the order." },
+      { status: 500 }
+    );
+  }
+  const orderId = (orderRows[0] as { id: string }).id;
+
+  const origin = new URL(request.url).origin;
+  let session;
+  try {
+    session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      line_items: [
+        {
+          price_data: {
+            currency,
+            product_data: { name: lineName },
+            unit_amount: amountCents,
+          },
+          quantity: 1,
+        },
+      ],
+      payment_intent_data: {
+        application_fee_amount: feeCents,
+        transfer_data: { destination: sellerAccountId },
+        metadata: { order_id: orderId, listing_id: listing.id },
+      },
+      metadata: {
+        order_id: orderId,
+        listing_id: listing.id,
+        buyer_id: user.id,
+        seller_id: listing.seller_id,
+      },
+      success_url: `${origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${origin}/checkout/cancel?listing_id=${listing.id}`,
+    });
+  } catch (err) {
+    // Don't leave a stuck pending order behind if Checkout failed.
+    await service.from("orders").delete().eq("id", orderId);
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error
+            ? `Couldn't start checkout: ${err.message}`
+            : "Couldn't start checkout.",
+      },
+      { status: 500 }
+    );
+  }
+
+  await service
+    .from("orders")
+    .update({ stripe_checkout_session_id: session.id })
+    .eq("id", orderId);
+
+  return NextResponse.json({ url: session.url, order_id: orderId });
+}

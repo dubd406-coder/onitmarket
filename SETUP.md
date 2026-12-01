@@ -1,4 +1,4 @@
-# ONIT Market — Setup Guide (Phases 1–3)
+# ONIT Market — Setup Guide (Phases 1–3 + payments)
 
 The app builds and runs without any backend connected (it shows sample
 listings in demo mode), but to use real accounts, listings, offers and
@@ -18,12 +18,18 @@ messages you need a free Supabase project. This guide walks through it.
    into the SQL Editor, and click **Run**.
 3. Then do the same with `supabase/migrations/002_auctions_trades.sql`
    (Phase 3: auctions and trades). Run it **after** `schema.sql`.
-4. Together they create:
+4. Then do the same with `supabase/migrations/003_payments.sql`
+   (Phase 2: payments — orders table + Stripe Connect fields on
+   profiles). Run it **after** `002_auctions_trades.sql`.
+5. Together they create:
    - Tables: `profiles`, `categories` (seeded with 8 categories),
      `listings`, `listing_photos`, `offers`, `messages`, `waitlist`.
    - Phase 3 tables: `bids`, `trade_proposals`, `notifications`, plus
      auction fields on `listings` (`auction_starts_at`,
      `auction_winner_id`, `current_bid_cents`).
+   - Phase 2 tables: `orders` (amount, platform fee, seller amount,
+     status, Stripe session/payment ids, receipt URL), plus
+     `stripe_account_id` and `stripe_onboarding_complete` on `profiles`.
    - A trigger that auto-creates a profile row (with the chosen username)
      whenever someone signs up.
    - A bid-validation trigger: bids must be on a live auction, from
@@ -33,7 +39,8 @@ messages you need a free Supabase project. This guide walks through it.
      only owners can edit their listings; offers and messages are visible
      only to the buyer and seller; bid history is public; trade proposals
      are visible to the proposer and the listing's seller; notifications
-     are visible only to their recipient.
+     are visible only to their recipient; orders are visible only to
+     their buyer and seller.
    - A public storage bucket `listing-photos` with upload policies
      (users upload into their own folder: `<user-id>/<listing-id>/…`).
 
@@ -66,7 +73,50 @@ Email sign-up/sign-in works without this step. Google is an extra option.
      and never commit `.env.local`)
 3. Never commit `.env.local` — it is already in `.gitignore`.
 
-## 5. Run it locally
+## 5. Set up Stripe (payments)
+
+You need a Stripe account (https://stripe.com — free to create).
+**Use test mode first** — test keys start with `sk_test_` and test
+cards (e.g. `4242 4242 4242 4242`, any future date, any CVC) never
+charge real money. Switch to live keys only when you're ready to
+take real payments.
+
+1. In the Stripe Dashboard, make sure you're in **Test mode** (toggle
+   top right), then go to **Developers → API keys** and copy:
+   - **Secret key** → `STRIPE_SECRET_KEY`
+   - **Publishable key** → `STRIPE_PUBLISHABLE_KEY`
+2. Still in the Dashboard, go to **Developers → Webhooks → Add
+   endpoint** and add:
+   - Endpoint URL: `https://YOUR-DOMAIN/api/stripe/webhook`
+     (for local testing use the Stripe CLI: `stripe listen --forward-to
+     localhost:3000/api/stripe/webhook` — it prints a signing secret)
+   - Events to send — select exactly these three:
+     `checkout.session.completed`, `checkout.session.async_payment_failed`,
+     `checkout.session.expired`
+   - Copy the **Signing secret** (starts `whsec_...`) →
+     `STRIPE_WEBHOOK_SECRET`
+3. Turn on Stripe Connect: **Settings → Connect** (or search
+   "Connect" in the Dashboard) and make sure Express accounts are
+   available for your country. Sellers onboard through the app —
+   no Dashboard setup per seller is needed.
+4. Platform fee: `PLATFORM_FEE_PERCENT` in `.env.local` is the fee
+   ONIT keeps on each order, in percent. It defaults to **5** — change
+   that one number to change the fee everywhere. Restart the dev
+   server after editing it.
+5. Run migration `003_payments.sql` in Supabase (step 2 above) if you
+   haven't already — it creates the `orders` table and the Stripe
+   fields on `profiles`.
+6. Test it end to end (in test mode): sign in as a seller, open your
+   **Dashboard** and click **Set up payments** — Stripe's onboarding
+   asks for test business details (use Stripe's test data). Then list
+   an item, sign in as a second account, and click **Buy now** — pay
+   with `4242 4242 4242 4242`. The order should show as **Paid** on
+   the **Orders** page, and the listing as sold.
+
+Without Stripe keys the app still runs fine — checkout and onboarding
+just say "Payments aren't connected yet" instead of crashing.
+
+## 6. Run it locally
 
 ```bash
 npm install
@@ -89,21 +139,22 @@ disappears once Supabase is connected. Try it end to end:
    accept, decline, or counter it from the first account's **Offers**
    page. An accepted trade can be marked completed by either side.
 
-## 6. Deploy to Vercel
+## 7. Deploy to Vercel
 
 1. Push this folder to GitHub (new repo, or the `onitmarket` repo on a
    new branch — the current live site is a static page, so keep the
    deployment separate until you're ready to switch).
 2. In Vercel: **Add New → Project** → import the repo.
-3. Set the same three environment variables from step 4 in
-   **Settings → Environment Variables**.
+3. Set the same environment variables from steps 4–5 in
+   **Settings → Environment Variables** (the three Supabase values
+   plus the four Stripe values).
 4. Deploy. Vercel gives you a preview URL like
    `onitmarket-xxx.vercel.app`. Test the full flow there first.
 5. When you're happy, point the `onitmarket.com` domain at the new
    Vercel project (Vercel → **Settings → Domains** → add
    `onitmarket.com` and `www.onitmarket.com`, then update DNS as shown).
 
-## 7. After launch
+## 8. After launch
 
 - **Google sign-in redirect:** after the custom domain is live, the OAuth
   redirect still goes through Supabase, so nothing changes — but double
@@ -115,8 +166,11 @@ disappears once Supabase is connected. Try it end to end:
 - **Backups:** Supabase free tier includes daily backups on paid plans;
   on the free tier, export the database regularly
   (Database → Backups, or `pg_dump`).
-- **Phase 2** (payments) needs a Stripe account and Stripe Connect —
-  that's the next build step, not part of this setup.
+- **Going live with payments:** switch Stripe to **Live mode** and
+  replace the test keys with live keys (locally and in Vercel), create
+  a live-mode webhook endpoint for the production domain, and update
+  `STRIPE_WEBHOOK_SECRET` to the live signing secret. Test one real
+  (small) purchase end to end before announcing the launch.
 
 ## Troubleshooting
 
@@ -132,6 +186,20 @@ disappears once Supabase is connected. Try it end to end:
   `supabase/migrations/002_auctions_trades.sql` ran — it creates the
   `bids`, `trade_proposals`, and `notifications` tables and their
   policies.
+- **"Payments aren't connected yet":** the Stripe keys are missing.
+  Add `STRIPE_SECRET_KEY` (and `STRIPE_WEBHOOK_SECRET` for the
+  webhook) to `.env.local` and restart the dev server.
+- **Checkout says the seller hasn't set up payments:** the seller
+  needs to finish Stripe Connect onboarding from their **Dashboard**
+  ("Get paid" card). The dashboard shows whether onboarding is
+  complete.
+- **Orders stay "Payment pending" after paying:** the webhook isn't
+  reaching the app. Check the endpoint in Stripe → Developers →
+  Webhooks (it should show successful deliveries), that the URL is
+  `https://YOUR-DOMAIN/api/stripe/webhook`, and that
+  `STRIPE_WEBHOOK_SECRET` matches the endpoint's signing secret.
+  Locally, use the Stripe CLI (`stripe listen`) — the Dashboard
+  endpoint can't reach localhost.
 - **Google sign-in fails with `redirect_uri_mismatch`:** the redirect URI
   in Google Cloud Console must exactly match the one Supabase shows on
   the Google provider page.

@@ -42,6 +42,9 @@ export default async function Header() {
               <Link className="btn dark small" href="/dashboard">
                 Dashboard
               </Link>
+              <Link className="btn ghost small" href="/orders">
+                Orders
+              </Link>
             </>
           ) : (
             <>

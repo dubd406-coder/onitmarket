@@ -1,4 +1,4 @@
-# ONIT Market — Phases 1–3
+# ONIT Market — Phases 1–3 + payments
 
 A real marketplace for buying, selling, bartering, trading items and
 services, and timed auctions — with shipping and local pickup.
@@ -29,6 +29,14 @@ onitmarket.com look: dark navy, lime green, Arial/Helvetica.
   mark completed. Trades surface on the Offers page and dashboard.
 - **Notifications** — in-app notifications (bell in the header) for
   auction wins.
+- **Payments (Stripe Connect)** — sellers onboard through Stripe
+  Express from the dashboard; buyers pay by card through Stripe
+  Checkout (platform fee, default 5%, configurable with
+  `PLATFORM_FEE_PERCENT`). Orders track paid → shipped → delivered →
+  completed, with an amount breakdown and Stripe receipt link.
+  Auction winners pay from the listing page with a **Pay now** button.
+  Without Stripe keys, checkout and onboarding say payments aren't
+  connected yet instead of crashing.
 
 Without Supabase credentials the app runs in demo mode: sample listings,
 a setup banner, and sign-in disabled. It never crashes on missing env vars.
@@ -56,18 +64,24 @@ app/                  Next.js App Router pages
   dashboard/          My listings + recent offers, auctions won, trades
   messages/           Buyer/seller conversations
   offers/             Offers received + offers made, trade proposals
+  orders/             Orders placed + orders received, order detail
+  checkout/           Checkout success / cancel pages
   notifications/      In-app notifications (auction wins)
   api/waitlist/       Waitlist signup endpoint
+  api/stripe/         Checkout, Connect onboarding + return, webhook
 components/           Header, Footer, ListingCard, ListingForm,
                       OfferForm, MessageBox, OfferActions, WaitlistForm,
                       Countdown, BidForm, BidHistory, TradeForm,
-                      TradeActions, MarkAllReadButton
+                      TradeActions, MarkAllReadButton, PayNowButton,
+                      OnboardingButton, OrderStatusActions
 lib/                  Supabase clients, types, demo data, auction rules
                       (lib/auction.ts) and auction finalization
-                      (lib/auction-server.ts)
+                      (lib/auction-server.ts), Stripe helpers (lib/stripe.ts)
 supabase/schema.sql   Full database schema + RLS policies + storage
 supabase/migrations/002_auctions_trades.sql
                       Phase 3: bids, trade proposals, notifications
+supabase/migrations/003_payments.sql
+                      Phase 2: orders table, Stripe fields on profiles
 SETUP.md              Step-by-step setup for Derrick
 ```
 

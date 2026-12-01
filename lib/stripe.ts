@@ -1,0 +1,49 @@
+import Stripe from "stripe";
+
+/**
+ * Server-only Stripe helpers (Phase 2).
+ * No Stripe code runs when keys are missing — every route checks
+ * isStripeConfigured() first and returns a clear "not connected"
+ * error instead of crashing. No keys are ever hardcoded.
+ *
+ * Environment variables (see .env.local.example):
+ *   STRIPE_SECRET_KEY        Secret key (server only).
+ *   STRIPE_PUBLISHABLE_KEY   Publishable key (only needed if client-side
+ *                            Stripe.js is added later; Checkout here is
+ *                            hosted, so the secret key is enough).
+ *   STRIPE_WEBHOOK_SECRET    Signing secret for /api/stripe/webhook.
+ *   PLATFORM_FEE_PERCENT     Platform fee, percent of the order total.
+ *                            ONE configurable value — change it here via
+ *                            env to change the fee everywhere.
+ */
+
+/**
+ * THE platform fee, in percent of the order total.
+ * Change PLATFORM_FEE_PERCENT in .env.local (or Vercel env vars) to
+ * change it — no code changes needed. Default: 5%.
+ */
+export const PLATFORM_FEE_PERCENT: number = (() => {
+  const raw = Number(process.env.PLATFORM_FEE_PERCENT);
+  if (Number.isFinite(raw) && raw >= 0 && raw <= 100) return raw;
+  return 5;
+})();
+
+export function isStripeConfigured(): boolean {
+  return Boolean(process.env.STRIPE_SECRET_KEY);
+}
+
+let stripeClient: Stripe | null = null;
+
+/** Stripe client. Returns null when STRIPE_SECRET_KEY is not set. */
+export function getStripe(): Stripe | null {
+  if (!process.env.STRIPE_SECRET_KEY) return null;
+  if (!stripeClient) {
+    stripeClient = new Stripe(process.env.STRIPE_SECRET_KEY);
+  }
+  return stripeClient;
+}
+
+/** Platform fee for an order total, in integer cents (rounded). */
+export function platformFeeCents(amountCents: number): number {
+  return Math.round((amountCents * PLATFORM_FEE_PERCENT) / 100);
+}
