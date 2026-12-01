@@ -19,9 +19,11 @@ import { getServiceSupabase } from "@/lib/supabase-server";
  *   as before; the seller receives the rest (seller_amount_cents).
  *
  * HOW IT WORKS (Stripe Connect)
- * Sellers' Connect accounts use MANUAL payouts
- * (settings.payouts.schedule.interval = 'manual', set when the
- * account is created in /api/stripe/onboarding). With automatic
+ * Sellers' Connect accounts use MANUAL payouts. Accounts v2 has no
+ * payout-schedule field, so /api/stripe/onboarding sets it with the
+ * v1 accounts update right after creating the v2 account
+ * (settings.payouts.schedule.interval = 'manual' — the v1 update
+ * accepts it for v2 accounts, verified Dec 1 2026). With automatic
  * payouts Stripe would send the money on its own schedule; manual
  * means the platform decides exactly when funds move — on shipment
  * for trusted sellers, on completion for everyone else. The payout

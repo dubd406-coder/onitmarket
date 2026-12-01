@@ -241,10 +241,10 @@ export default async function Home() {
             </div>
           </div>
           <div className="notice">
-            <strong>Important:</strong> Payments, identity checks, held funds,
-            seller payouts, and ONIT Market Card services are not active yet.
-            They require supported providers, approvals, and appropriate
-            safeguards. This demo does not accept payments or hold money.
+            <strong>Payments are live:</strong> secure card checkout, a 6%
+            platform fee, and fast payouts — verified sellers get paid when
+            their item ships with tracking. The ONIT Market Card is still to
+            come.
           </div>
         </div>
       </section>
@@ -257,7 +257,7 @@ export default async function Home() {
             <h2>ONIT Market is being built for real-world deals.</h2>
             <p className="muted">
               Follow launch updates for buying, selling, trades, auctions,
-              services, and upcoming payment features.
+              services, and payments.
             </p>
           </div>
           <WaitlistForm />

@@ -105,9 +105,18 @@ take real payments.
    - Copy the **Signing secret** (starts `whsec_...`) →
      `STRIPE_WEBHOOK_SECRET`
 3. Turn on Stripe Connect: **Settings → Connect** (or search
-   "Connect" in the Dashboard) and make sure Express accounts are
-   available for your country. Sellers onboard through the app —
-   no Dashboard setup per seller is needed.
+   "Connect" in the Dashboard) and make sure Connect is enabled for
+   your country. Sellers onboard through the app — no Dashboard
+   setup per seller is needed. The app uses **Connect Accounts v2**
+   (`stripe.v2.core.accounts`): Stripe retired Accounts v1 for new
+   integrations, so the old Express account creation now fails.
+   Each seller gets a Recipient account (the platform is the
+   merchant of record; the seller receives destination charges),
+   with the Express-style dashboard. Onboarding is complete only
+   when the account's requirements are clear and its
+   `stripe_balance.stripe_transfers` + `stripe_balance.payouts`
+   capabilities are active — the return route checks exactly that
+   (`app/api/stripe/onboarding/return/route.ts`).
 4. Platform fee: `PLATFORM_FEE_PERCENT` in `.env.local` is the fee
    ONIT keeps on each order, in percent. It defaults to **6** — change
    that one number to change the fee everywhere. Restart the dev
@@ -145,14 +154,22 @@ now, not after days or weeks on hold. So ONIT pays sellers on
 
 Mechanics worth knowing:
 
-- Sellers' Connect accounts are created with **manual payouts**
-  (`settings.payouts.schedule.interval = 'manual'` in the
-  onboarding route). With automatic payouts Stripe would send the
-  money on its own schedule and ONIT couldn't keep the
-  "paid on shipment" promise — manual means the platform decides
-  exactly when funds move. Accounts created before this change keep
-  their automatic schedule; switch them in the Stripe Dashboard
-  (Connect → the account → Payout settings).
+- Sellers' Connect accounts use **manual payouts**. Accounts v2
+  has no payout-schedule field, so the onboarding route sets it
+  with the v1 accounts update right after creating the v2 account
+  (`settings.payouts.schedule.interval = 'manual'` — the v1 update
+  accepts it for v2 accounts, verified Dec 1 2026). With automatic
+  payouts Stripe would send the money on its own schedule and ONIT
+  couldn't keep the "paid on shipment" promise — manual means the
+  platform decides exactly when funds move. Accounts created before
+  this change keep their automatic schedule; switch them in the
+  Stripe Dashboard (Connect → the account → Payout settings).
+  Note: the `bank_accounts.*` Recipient capabilities are NOT
+  requested at account creation — they need Stripe's Global Payouts
+  feature enabled on the platform account. They aren't needed: a US
+  seller's payouts work through the `stripe_balance.payouts`
+  capability, which activates when they link a bank account during
+  onboarding.
 - The buyer's mailing address is collected at card checkout and
   saved on the order; the seller ships to that address, and
   tracking + that address together are the shipment proof.
@@ -169,6 +186,48 @@ Mechanics worth knowing:
   shows as Released on the order page. Test mode needs a test
   balance on the Connect account, which the test destination
   charge provides.
+
+### Accounts v2 (Connect) — what changed and why
+
+Stripe retired Accounts v1 for new Connect integrations
+(`stripe.accounts.create({ type: 'express' })` now fails with
+"Create connected accounts with POST /v2/core/accounts instead"),
+so seller onboarding was rebuilt on Accounts v2 (Dec 1 2026):
+
+- **Account creation** — `stripe.v2.core.accounts.create` with a
+  Recipient configuration (`stripe_balance.stripe_transfers`
+  requested). The platform stays the merchant of record and the
+  seller receives destination charges without `on_behalf_of`.
+  Note: `defaults.responsibilities` in the v2 create call takes
+  only `fees_collector` + `losses_collector` (both `'application'`);
+  there is no `requirements_collector` field at creation — Stripe
+  collects requirements through the hosted onboarding flow.
+- **Onboarding link** — `stripe.v2.core.accountLinks.create`
+  (`use_case.type: 'account_onboarding'`); the response still has
+  a `url`, so the dashboard button is unchanged.
+- **Return check** — `stripe.v2.core.accounts.retrieve` with
+  `include: ['requirements', 'configuration.recipient']`;
+  onboarding is complete only when no requirement is currently or
+  past due AND `stripe_transfers` + `payouts` are both `active`.
+  A seller who hasn't finished is sent back to the dashboard
+  without being marked complete and can resume later.
+- **Webhook** — unchanged: it still only handles the three v1
+  `checkout.session.*` events. No v2 event handler was needed,
+  because onboarding completion is checked directly on the return
+  route; the webhook never has to learn about it.
+- **Checkout and payouts** — unchanged v1 calls (Checkout Sessions
+  with destination charges, `stripe.payouts.create` on the
+  connected account). A destination charge needs the seller's
+  `stripe_transfers` capability active, which is exactly what the
+  return check requires — so by the time checkout is allowed, the
+  destination works.
+- **Testing note:** completing test onboarding needs the hosted
+  flow in a browser — the platform API can't accept the Terms of
+  Service or attach a bank account for a Stripe-collected v2
+  account (both are rejected: TOS acceptance and external-account
+  creation must happen in the hosted flow). That is also why the
+  return route's happy path is verified by completing onboarding
+  in the browser, not by an API script.
 
 Without Stripe keys the app still runs fine — checkout, onboarding,
 and shipping with tracking just say "Payments aren't connected yet"

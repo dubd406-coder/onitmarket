@@ -29,8 +29,8 @@ onitmarket.com look: dark navy, lime green, Arial/Helvetica.
   mark completed. Trades surface on the Offers page and dashboard.
 - **Notifications** — in-app notifications (bell in the header) for
   auction wins.
-- **Payments (Stripe Connect)** — sellers onboard through Stripe
-  Express from the dashboard; buyers pay by card through Stripe
+- **Payments (Stripe Connect, Accounts v2)** — sellers onboard through Stripe
+  Connect from the dashboard; buyers pay by card through Stripe
   Checkout (platform fee, default 6%, configurable with
   `PLATFORM_FEE_PERCENT`). Orders track paid → shipped → delivered →
   completed, with an amount breakdown and Stripe receipt link.
