@@ -1,49 +1,17 @@
-"use client";
-
-import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { getBrowserSupabase } from "@/lib/supabase-client";
+import GoogleSignInButton from "@/components/GoogleSignInButton";
 
-export default function SignInPage() {
-  const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError("");
-    const supabase = getBrowserSupabase();
-    if (!supabase) {
-      setError("Supabase isn't connected yet — see SETUP.md to connect it.");
-      return;
-    }
-    setBusy(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    setBusy(false);
-    if (error) {
-      setError(error.message);
-      return;
-    }
-    router.push("/dashboard");
-    router.refresh();
-  }
-
-  async function signInWithGoogle() {
-    setError("");
-    const supabase = getBrowserSupabase();
-    if (!supabase) {
-      setError("Supabase isn't connected yet — see SETUP.md to connect it.");
-      return;
-    }
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
-    });
-    if (error) setError(error.message);
-  }
+/**
+ * Sign-in page. The email/password form POSTs to /api/auth/sign-in (a
+ * server route handler) so the session cookie is set on the response
+ * and survives navigation — see app/api/auth/sign-in/route.ts.
+ */
+export default async function SignInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error } = await searchParams;
 
   return (
     <section className="section white">
@@ -51,36 +19,27 @@ export default function SignInPage() {
         <div className="card auth-card">
           <h2>Welcome back</h2>
           <p className="muted">Sign in to your ONIT Market account.</p>
-          <form className="form" onSubmit={onSubmit}>
+          <form className="form" method="post" action="/api/auth/sign-in">
             <label>
               Email
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoComplete="email"
-              />
+              <input type="email" name="email" required autoComplete="email" />
             </label>
             <label>
               Password
               <input
                 type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                name="password"
                 required
                 autoComplete="current-password"
               />
             </label>
             {error && <p className="form-error">{error}</p>}
-            <button className="btn" type="submit" disabled={busy}>
-              {busy ? "Signing in…" : "Sign in"}
+            <button className="btn" type="submit">
+              Sign in
             </button>
           </form>
           <div className="divider">or</div>
-          <button className="btn ghost" type="button" onClick={signInWithGoogle} style={{ width: "100%" }}>
-            Continue with Google
-          </button>
+          <GoogleSignInButton />
           <p className="muted" style={{ marginTop: 16, fontSize: 13 }}>
             Don&apos;t have an account?{" "}
             <Link href="/auth/sign-up" style={{ fontWeight: 800, textDecoration: "underline" }}>
