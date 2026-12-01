@@ -124,9 +124,16 @@ export default async function DashboardPage({
           <Link className="btn ghost" href="/messages">
             Messages
           </Link>
-          <Link className="btn ghost" href="/auth/sign-out">
+          {/*
+            Plain <a>, NOT <Link>: Next.js prefetches visible <Link>s in
+            production, and prefetching GET /auth/sign-out runs the
+            sign-out handler in the background — it signs the user out
+            seconds after the dashboard renders, so every next click
+            bounces back to sign-in. A plain anchor is never prefetched.
+          */}
+          <a className="btn ghost" href="/auth/sign-out">
             Sign out
-          </Link>
+          </a>
         </div>
 
         {onboarding === "complete" && (
