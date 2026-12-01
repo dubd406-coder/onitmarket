@@ -50,13 +50,22 @@ export async function GET(request: Request) {
     maxAge: 3600,
     sameSite: "lax",
   });
-  // ?big=1 — also sets a ~2671-byte cookie (same size as the real
-  // Supabase session cookie). Tests whether SIZE is why the browser
-  // drops the session cookie while keeping the 1-byte test cookie.
-  if (url.searchParams.get("big") === "1") {
-    res.cookies.set("onit-big", "x".repeat(2671), {
+  // ?fakesession=1 — sets a cookie with the EXACT name, value shape
+  // (base64- + ~2671 base64url chars) and attributes (Max-Age 400d,
+  // SameSite lax) of the real Supabase session cookie, but a fake
+  // value. Tests whether the BROWSER stores that specific cookie.
+  // If it comes back, the cookie itself is fine and the problem is
+  // in the sign-in flow; if not, the cookie's name/value/Max-Age is
+  // what the browser rejects.
+  if (url.searchParams.get("fakesession") === "1") {
+    const fakeValue =
+      "base64-" +
+      Buffer.from(JSON.stringify({ fake: "x".repeat(1900) })).toString(
+        "base64url"
+      );
+    res.cookies.set("sb-vwbetrlwhbxzckemlbxe-auth-token", fakeValue, {
       path: "/",
-      maxAge: 3600,
+      maxAge: 34560000,
       sameSite: "lax",
     });
   }
