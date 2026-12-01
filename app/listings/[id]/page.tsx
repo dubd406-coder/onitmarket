@@ -1,0 +1,433 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getCurrentUser, getServerSupabase, isSupabaseConfigured } from "@/lib/supabase-server";
+import {
+  DEMO_ART,
+  DEMO_BIDS,
+  DEMO_LISTINGS,
+  DEMO_TRADES,
+  formatPrice,
+  priceLabel,
+  typePill,
+} from "@/lib/demo-data";
+import {
+  currentBidCents,
+  getAuctionState,
+  minNextBidCents,
+  topBid,
+  tradeStatusLabel,
+  tradeTypeLabel,
+} from "@/lib/auction";
+import { finalizeAuctionIfEnded } from "@/lib/auction-server";
+import type { Bid, Listing, Offer, TradeProposal } from "@/lib/types";
+import OfferForm from "@/components/OfferForm";
+import MessageBox from "@/components/MessageBox";
+import Countdown from "@/components/Countdown";
+import BidForm from "@/components/BidForm";
+import BidHistory from "@/components/BidHistory";
+import TradeForm from "@/components/TradeForm";
+import TradeActions from "@/components/TradeActions";
+
+export const dynamic = "force-dynamic";
+
+async function getListing(id: string): Promise<Listing | null> {
+  if (id.startsWith("demo-")) {
+    return DEMO_LISTINGS.find((l) => l.id === id) ?? null;
+  }
+  if (!isSupabaseConfigured()) return null;
+  const supabase = await getServerSupabase();
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from("listings")
+    .select("*, category:categories(*), seller:profiles(*), photos:listing_photos(*), winner:profiles!listings_auction_winner_id_fkey(*)")
+    .eq("id", id)
+    .single();
+  if (!error && data) return data as unknown as Listing;
+  // Fallback when migration 002 hasn't been applied yet (no winner join).
+  const retry = await supabase
+    .from("listings")
+    .select("*, category:categories(*), seller:profiles(*), photos:listing_photos(*)")
+    .eq("id", id)
+    .single();
+  if (retry.error || !retry.data) return null;
+  return retry.data as unknown as Listing;
+}
+
+async function getBids(listingId: string): Promise<Bid[]> {
+  if (listingId.startsWith("demo-")) {
+    return DEMO_BIDS[listingId] ?? [];
+  }
+  if (!isSupabaseConfigured()) return [];
+  const supabase = await getServerSupabase();
+  if (!supabase) return [];
+  const { data } = await supabase
+    .from("bids")
+    .select("*, bidder:profiles(*)")
+    .eq("listing_id", listingId)
+    .order("amount_cents", { ascending: false })
+    .limit(50);
+  return (data ?? []) as unknown as Bid[];
+}
+
+async function getTrades(listingId: string): Promise<TradeProposal[]> {
+  if (listingId.startsWith("demo-")) {
+    return DEMO_TRADES[listingId] ?? [];
+  }
+  if (!isSupabaseConfigured()) return [];
+  const supabase = await getServerSupabase();
+  if (!supabase) return [];
+  const { data } = await supabase
+    .from("trade_proposals")
+    .select("*, proposer:profiles(*)")
+    .eq("listing_id", listingId)
+    .order("created_at", { ascending: false });
+  return (data ?? []) as unknown as TradeProposal[];
+}
+
+export default async function ListingDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  let listing = await getListing(id);
+  if (!listing) notFound();
+
+  const user = await getCurrentUser();
+  const isOwner = user?.id === listing.seller_id;
+  const isDemo = listing.id.startsWith("demo-");
+
+  const bids = await getBids(listing.id);
+  const trades = await getTrades(listing.id);
+
+  // First view after the clock runs out closes the auction (winner
+  // notified in-app). No-op in demo mode / without a service key.
+  if (
+    listing.listing_type === "auction" &&
+    !isDemo &&
+    listing.auction_ends_at &&
+    new Date(listing.auction_ends_at) <= new Date() &&
+    !listing.auction_winner_id
+  ) {
+    listing = await finalizeAuctionIfEnded(listing, bids);
+  }
+
+  let myOffer: Offer | null = null;
+  if (user && !isOwner && !isDemo && isSupabaseConfigured()) {
+    const supabase = (await getServerSupabase())!;
+    const { data } = await supabase
+      .from("offers")
+      .select("*, listing:listings(*), buyer:profiles(*)")
+      .eq("listing_id", listing.id)
+      .eq("buyer_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .single();
+    myOffer = (data as unknown as Offer) ?? null;
+  }
+
+  const photos = (listing.photos ?? []).sort((a, b) => a.position - b.position);
+  const mainPhoto = photos[0];
+
+  const isAuction = listing.listing_type === "auction";
+  const auctionState = isAuction
+    ? getAuctionState(listing.auction_starts_at, listing.auction_ends_at)
+    : null;
+  const currentBid = isAuction ? currentBidCents(listing, bids) : null;
+  const top = isAuction ? topBid(bids) : null;
+  const amTopBidder = !!user && top?.bidder_id === user.id;
+  const myTrade =
+    trades.find(
+      (t) => user && t.proposer_id === user.id && t.status === "proposed"
+    ) ?? null;
+  // Ids of proposals I made — a counter-offer answering one of them is
+  // addressed to me, so I can accept/decline/counter it.
+  const myProposalIds = new Set(
+    trades.filter((t) => user && t.proposer_id === user.id).map((t) => t.id)
+  );
+  function canRespondTo(t: TradeProposal): boolean {
+    if (!t.counter_of) return isOwner;
+    return myProposalIds.has(t.counter_of);
+  }
+  function isTradeParticipant(t: TradeProposal): boolean {
+    return (
+      isOwner ||
+      (user !== null && t.proposer_id === user.id) ||
+      (!!t.counter_of && myProposalIds.has(t.counter_of))
+    );
+  }
+  const winnerName =
+    listing.winner?.username ?? top?.bidder?.username ?? "the winner";
+
+  return (
+    <section className="section white">
+      <div className="wrap">
+        <p className="muted" style={{ marginBottom: 16 }}>
+          <Link href="/browse">← Back to browse</Link>
+        </p>
+        <div className="detail">
+          <div>
+            <div className="detail-photo">
+              {mainPhoto ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={mainPhoto.url} alt={listing.title} />
+              ) : (
+                DEMO_ART[listing.id] ?? "📦"
+              )}
+            </div>
+            {photos.length > 1 && (
+              <div className="thumbs">
+                {photos.slice(1).map((p) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img key={p.id} src={p.url} alt="" />
+                ))}
+              </div>
+            )}
+
+            <div style={{ marginTop: 24 }}>
+              <span className="pill">{typePill(listing)}</span>
+              <h2 style={{ marginTop: 12 }}>{listing.title}</h2>
+              <p className="muted">{listing.description}</p>
+              <div className="meta-row">
+                {listing.condition && <span className="tag">{listing.condition}</span>}
+                {listing.location && <span className="tag">📍 {listing.location}</span>}
+                {listing.delivery_pickup && <span className="tag">Local pickup</span>}
+                {listing.delivery_shipping && <span className="tag">Shipping</span>}
+                {listing.category && <span className="tag">{listing.category.emoji} {listing.category.name}</span>}
+              </div>
+              {listing.trade_wanted && (
+                <p>
+                  <strong>Looking for in trade:</strong> {listing.trade_wanted}
+                </p>
+              )}
+              {isAuction && listing.auction_ends_at && (
+                <p>
+                  <strong>Auction ends:</strong>{" "}
+                  {new Date(listing.auction_ends_at).toLocaleString()}
+                </p>
+              )}
+              <p className="muted" style={{ fontSize: 13 }}>
+                Listed{" "}
+                {new Date(listing.created_at).toLocaleDateString(undefined, {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                })}
+              </p>
+            </div>
+
+            {isAuction && bids.length > 0 && (
+              <div style={{ marginTop: 24 }}>
+                <h3>Bid history ({bids.length})</h3>
+                <BidHistory bids={bids} />
+              </div>
+            )}
+
+            {trades.length > 0 && (
+              <div style={{ marginTop: 32 }}>
+                <h3>Trade proposals ({trades.length})</h3>
+                <div style={{ display: "grid", gap: 12 }}>
+                  {trades.map((t) => (
+                    <div key={t.id} className="card">
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                        <span className="pill">{tradeTypeLabel(t.trade_type)}</span>
+                        <span className="tag">{tradeStatusLabel(t.status)}</span>
+                        {t.counter_of && <span className="tag">Counter-offer</span>}
+                      </div>
+                      <p style={{ marginTop: 10 }}>
+                        <strong>{t.offer_title}</strong> — from @
+                        {t.proposer?.username ?? "trader"}
+                      </p>
+                      {t.offer_description && <p className="muted">{t.offer_description}</p>}
+                      {t.message && <p>&ldquo;{t.message}&rdquo;</p>}
+                      <p className="muted" style={{ fontSize: 13 }}>
+                        {new Date(t.created_at).toLocaleString()}
+                      </p>
+                      {!isDemo && user && (
+                        <TradeActions
+                          trade={t}
+                          canRespond={canRespondTo(t)}
+                          isProposer={t.proposer_id === user.id}
+                          isParticipant={isTradeParticipant(t)}
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: "grid", gap: 16 }}>
+            <div className="card">
+              <div style={{ fontSize: 28, fontWeight: 900 }}>
+                {priceLabel(listing)}
+              </div>
+              {isAuction && listing.price_cents !== null && (
+                <p className="muted" style={{ fontSize: 13 }}>
+                  Starting bid {formatPrice(listing.price_cents)}
+                  {currentBid !== null && bids.length > 0 && (
+                    <> · Current bid {formatPrice(currentBid)}</>
+                  )}
+                </p>
+              )}
+              <p style={{ marginTop: 12 }}>
+                Sold by{" "}
+                <strong>
+                  @{listing.seller?.username ?? "onit-seller"}
+                </strong>
+              </p>
+              {isOwner && (
+                <p style={{ marginTop: 12 }}>
+                  <Link className="btn ghost small" href={`/listings/${listing.id}/edit`}>
+                    Edit this listing
+                  </Link>
+                </p>
+              )}
+            </div>
+
+            {isAuction && (
+              <div className="card">
+                <h3>Timed auction</h3>
+                {auctionState === "upcoming" && (
+                  <>
+                    <p className="muted">
+                      This auction starts{" "}
+                      {listing.auction_starts_at
+                        ? new Date(listing.auction_starts_at).toLocaleString()
+                        : "soon"}
+                      .
+                    </p>
+                    {listing.price_cents !== null && (
+                      <p>Starting bid: <strong>{formatPrice(listing.price_cents)}</strong></p>
+                    )}
+                  </>
+                )}
+                {auctionState === "live" && listing.auction_ends_at && (
+                  <>
+                    <Countdown endsAt={listing.auction_ends_at} />
+                    <p style={{ marginTop: 8 }}>
+                      Current bid:{" "}
+                      <strong>
+                        {currentBid !== null ? formatPrice(currentBid) : "No bids yet"}
+                      </strong>{" "}
+                      · {bids.length} {bids.length === 1 ? "bid" : "bids"}
+                    </p>
+                    {amTopBidder && (
+                      <p className="form-ok">🎉 You&apos;re the top bidder right now.</p>
+                    )}
+                    {isOwner ? (
+                      <p className="muted">This is your auction.</p>
+                    ) : user ? (
+                      <BidForm listing={listing} minBidCents={minNextBidCents(listing, bids)} />
+                    ) : (
+                      <p className="muted">
+                        <Link href="/auth/sign-in" style={{ fontWeight: 800, textDecoration: "underline" }}>
+                          Sign in
+                        </Link>{" "}
+                        to place a bid.
+                      </p>
+                    )}
+                  </>
+                )}
+                {auctionState === "ended" && (
+                  <>
+                    {top ? (
+                      <p className="form-ok" style={{ fontSize: 15 }}>
+                        🏆 Auction ended — won by @{winnerName} with{" "}
+                        {formatPrice(top.amount_cents)}.
+                      </p>
+                    ) : (
+                      <p className="muted">
+                        This auction ended with no bids.
+                      </p>
+                    )}
+                    {user && top?.bidder_id === user.id && (
+                      <p>
+                        You won! Check your{" "}
+                        <Link href="/notifications" style={{ fontWeight: 800, textDecoration: "underline" }}>
+                          notifications
+                        </Link>{" "}
+                        and messages to arrange pickup or shipping with the seller.
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+
+            {isDemo && (
+              <div className="notice">
+                This is a sample listing. Connect Supabase (see SETUP.md) and
+                sign in to make real offers, bids, and trade proposals.
+              </div>
+            )}
+
+            {!isOwner && !isDemo && (
+              <>
+                {!isAuction && (
+                  <div className="card">
+                    <h3>Make an offer</h3>
+                    {user ? (
+                      myOffer ? (
+                        <p className="form-ok">
+                          You already made an offer on this listing — status:{" "}
+                          <strong>{myOffer.status}</strong>.
+                        </p>
+                      ) : (
+                        <OfferForm listing={listing} />
+                      )
+                    ) : (
+                      <p className="muted">
+                        <Link href="/auth/sign-in" style={{ fontWeight: 800, textDecoration: "underline" }}>
+                          Sign in
+                        </Link>{" "}
+                        to make an offer.
+                      </p>
+                    )}
+                  </div>
+                )}
+                <div className="card">
+                  <h3>Propose a trade</h3>
+                  {user ? (
+                    myTrade ? (
+                      <p className="form-ok">
+                        You already have a trade proposal open on this listing
+                        — status: <strong>{tradeStatusLabel(myTrade.status)}</strong>.
+                      </p>
+                    ) : (
+                      <TradeForm listing={listing} />
+                    )
+                  ) : (
+                    <p className="muted">
+                      <Link href="/auth/sign-in" style={{ fontWeight: 800, textDecoration: "underline" }}>
+                        Sign in
+                      </Link>{" "}
+                      to propose a trade.
+                    </p>
+                  )}
+                </div>
+                {user && (
+                  <div className="card">
+                    <MessageBox listingId={listing.id} sellerId={listing.seller_id} />
+                  </div>
+                )}
+              </>
+            )}
+            {!isOwner && !isDemo && !user && (
+              <div className="card">
+                <h3>Interested?</h3>
+                <p className="muted">
+                  Sign in to make an offer, propose a trade, or message the seller.
+                </p>
+                <Link className="btn" href="/auth/sign-in">
+                  Sign in
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
