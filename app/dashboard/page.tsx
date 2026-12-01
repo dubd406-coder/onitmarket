@@ -125,15 +125,17 @@ export default async function DashboardPage({
             Messages
           </Link>
           {/*
-            Plain <a>, NOT <Link>: Next.js prefetches visible <Link>s in
-            production, and prefetching GET /auth/sign-out runs the
-            sign-out handler in the background — it signs the user out
-            seconds after the dashboard renders, so every next click
-            bounces back to sign-in. A plain anchor is never prefetched.
+            POST form, NOT a link: sign-out must never run on a GET.
+            Next.js prefetches visible <Link>s in production, and the
+            old GET sign-out handler was prefetched in the background,
+            signing the user out seconds after the dashboard rendered.
+            A form POST can only run when the user actually clicks it.
           */}
-          <a className="btn ghost" href="/auth/sign-out">
-            Sign out
-          </a>
+          <form method="post" action="/auth/sign-out" style={{ display: "inline" }}>
+            <button className="btn ghost" type="submit">
+              Sign out
+            </button>
+          </form>
         </div>
 
         {onboarding === "complete" && (
