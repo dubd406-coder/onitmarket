@@ -17,10 +17,22 @@ export async function GET(request: Request) {
     .map((c) => c.trim().split("=")[0])
     .filter(Boolean);
   const user = await getCurrentUser();
-  return NextResponse.json({
+  const res = NextResponse.json({
     host: new URL(request.url).host,
     cookieNames: names,
     hasSupabaseAuthCookie: names.some((n) => n.startsWith("sb-")),
+    sawTestCookie: names.includes("onit-diag"),
     user: user ? { id: user.id, email: user.email } : null,
   });
+  // Test cookie: tells us whether this browser accepts cookies the
+  // SERVER sets (Set-Cookie response header) as opposed to cookies
+  // the browser client writes via document.cookie. If the browser
+  // sends onit-diag back on the next visit, server-side sign-in
+  // (which sets the session cookie on the response) will work here.
+  res.cookies.set("onit-diag", "1", {
+    path: "/",
+    maxAge: 3600,
+    sameSite: "lax",
+  });
+  return res;
 }
