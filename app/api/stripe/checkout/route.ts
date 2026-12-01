@@ -198,6 +198,11 @@ export async function POST(request: Request) {
   try {
     session = await stripe.checkout.sessions.create({
       mode: "payment",
+      // Collect the buyer's mailing address at checkout (Phase 2b):
+      // it is the confirmed address the seller ships to, and
+      // tracking + this address together are the shipment proof
+      // that releases the seller's payout.
+      shipping_address_collection: { allowed_countries: ["US"] },
       line_items: [
         {
           price_data: {

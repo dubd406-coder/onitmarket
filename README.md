@@ -35,8 +35,13 @@ onitmarket.com look: dark navy, lime green, Arial/Helvetica.
   `PLATFORM_FEE_PERCENT`). Orders track paid → shipped → delivered →
   completed, with an amount breakdown and Stripe receipt link.
   Auction winners pay from the listing page with a **Pay now** button.
-  Without Stripe keys, checkout and onboarding say payments aren't
-  connected yet instead of crashing.
+  **Fastest payouts (Phase 2b)** — sellers' Connect accounts use
+  manual payouts, and the platform releases the money on the
+  payout rule: a trusted seller (verified + at least one completed
+  deal) is paid as soon as the order ships with tracking; a new
+  seller's payout is held until their first deal is completed.
+  Without Stripe keys, checkout, onboarding, and shipping with
+  tracking say payments aren't connected yet instead of crashing.
 
 Without Supabase credentials the app runs in demo mode: sample listings,
 a setup banner, and sign-in disabled. It never crashes on missing env vars.
@@ -76,12 +81,16 @@ components/           Header, Footer, ListingCard, ListingForm,
                       OnboardingButton, OrderStatusActions
 lib/                  Supabase clients, types, demo data, auction rules
                       (lib/auction.ts) and auction finalization
-                      (lib/auction-server.ts), Stripe helpers (lib/stripe.ts)
+                      (lib/auction-server.ts), Stripe helpers (lib/stripe.ts),
+                      payout rule + release (lib/payouts.ts)
 supabase/schema.sql   Full database schema + RLS policies + storage
 supabase/migrations/002_auctions_trades.sql
                       Phase 3: bids, trade proposals, notifications
 supabase/migrations/003_payments.sql
                       Phase 2: orders table, Stripe fields on profiles
+supabase/migrations/004_payouts.sql
+                      Phase 2b: tracking + payout status on orders,
+                      completed-deal counting on profiles
 SETUP.md              Step-by-step setup for Derrick
 ```
 

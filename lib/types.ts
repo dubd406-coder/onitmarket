@@ -28,6 +28,8 @@ export interface Profile {
   stripe_account_id?: string | null;
   /** True once Stripe reports the Connect account can take charges. */
   stripe_onboarding_complete?: boolean;
+  /** Deals this seller has completed (Phase 2b, kept by a trigger). */
+  completed_deals_count?: number;
 }
 
 export interface ListingPhoto {
@@ -186,11 +188,44 @@ export interface Order {
   stripe_checkout_session_id: string | null;
   stripe_payment_intent_id: string | null;
   stripe_receipt_url: string | null;
+  /** Shipment proof (Phase 2b): carrier + tracking number. */
+  tracking_carrier: string | null;
+  tracking_number: string | null;
+  shipped_at: string | null;
+  /** Payout state (Phase 2b): held until the payout rule releases it. */
+  payout_status: PayoutStatus;
+  payout_released_at: string | null;
+  stripe_payout_id: string | null;
+  /** Buyer's mailing address, confirmed at card checkout. */
+  shipping_address: ShippingAddress | null;
   created_at: string;
   updated_at: string;
   listing?: Listing | null;
   buyer?: Profile | null;
   seller?: Profile | null;
+}
+
+/** Payout states (Phase 2b): held → released → paid, or failed. */
+export type PayoutStatus = "held" | "released" | "paid" | "failed";
+
+export const PAYOUT_STATUS_LABELS: Record<PayoutStatus, string> = {
+  held: "Held",
+  released: "Released",
+  paid: "Paid",
+  failed: "Failed",
+};
+
+/** Buyer mailing address as collected by Stripe Checkout. */
+export interface ShippingAddress {
+  name?: string | null;
+  address?: {
+    line1?: string | null;
+    line2?: string | null;
+    city?: string | null;
+    state?: string | null;
+    postal_code?: string | null;
+    country?: string | null;
+  } | null;
 }
 
 /** Listing shape used by forms (create / edit). */

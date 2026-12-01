@@ -71,6 +71,17 @@ export async function POST(request: Request) {
           card_payments: { requested: true },
           transfers: { requested: true },
         },
+        // MANUAL payouts (Phase 2b): the platform decides when the
+        // seller's money moves — on shipment for trusted sellers,
+        // on completion for everyone else (see lib/payouts.ts).
+        // With automatic payouts Stripe would send the money on its
+        // own schedule and ONIT couldn't keep the "paid on shipment"
+        // promise. Accounts created before this change keep their
+        // automatic schedule; switch them in the Stripe Dashboard
+        // (Connect → the account → Payout settings) if needed.
+        settings: {
+          payouts: { schedule: { interval: "manual" } },
+        },
       });
     } catch (err) {
       return NextResponse.json(

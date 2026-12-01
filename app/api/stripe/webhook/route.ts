@@ -128,6 +128,17 @@ export async function POST(request: Request) {
         stripe_payment_intent_id: paymentIntentId,
         stripe_checkout_session_id: session.id,
         stripe_receipt_url: receiptUrl,
+        // The buyer's confirmed mailing address (Phase 2b) — the
+        // seller ships to this address; tracking + this address
+        // together are the shipment proof for the payout. (Typed
+        // loosely: stripe-node's Session type doesn't expose
+        // shipping_details in this version.)
+        shipping_address:
+          (
+            session as unknown as {
+              shipping_details?: Record<string, unknown> | null;
+            }
+          ).shipping_details ?? null,
       })
       .eq("id", order.id);
 

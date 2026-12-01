@@ -21,7 +21,12 @@ messages you need a free Supabase project. This guide walks through it.
 4. Then do the same with `supabase/migrations/003_payments.sql`
    (Phase 2: payments — orders table + Stripe Connect fields on
    profiles). Run it **after** `002_auctions_trades.sql`.
-5. Together they create:
+5. Then do the same with `supabase/migrations/004_payouts.sql`
+   (Phase 2b: fastest payouts — tracking + payout status on
+   `orders`, the buyer's confirmed mailing address, and a
+   completed-deal counter on `profiles`). Run it **after**
+   `003_payments.sql`.
+6. Together they create:
    - Tables: `profiles`, `categories` (seeded with 8 categories),
      `listings`, `listing_photos`, `offers`, `messages`, `waitlist`.
    - Phase 3 tables: `bids`, `trade_proposals`, `notifications`, plus
@@ -30,6 +35,10 @@ messages you need a free Supabase project. This guide walks through it.
    - Phase 2 tables: `orders` (amount, platform fee, seller amount,
      status, Stripe session/payment ids, receipt URL), plus
      `stripe_account_id` and `stripe_onboarding_complete` on `profiles`.
+   - Phase 2b fields: `tracking_carrier`, `tracking_number`,
+     `shipped_at`, `payout_status` (`held/released/paid/failed`),
+     `payout_released_at`, `stripe_payout_id`, `shipping_address`
+     on `orders`; `completed_deals_count` on `profiles`.
    - A trigger that auto-creates a profile row (with the chosen username)
      whenever someone signs up.
    - A bid-validation trigger: bids must be on a live auction, from
@@ -103,9 +112,11 @@ take real payments.
    ONIT keeps on each order, in percent. It defaults to **6** — change
    that one number to change the fee everywhere. Restart the dev
    server after editing it.
-5. Run migration `003_payments.sql` in Supabase (step 2 above) if you
-   haven't already — it creates the `orders` table and the Stripe
-   fields on `profiles`.
+5. Run migrations `003_payments.sql` and `004_payouts.sql` in
+   Supabase (step 2 above) if you haven't already — 003 creates the
+   `orders` table and the Stripe fields on `profiles`; 004 adds
+   tracking + payout status to `orders` and the completed-deal
+   counter to `profiles`.
 6. Test it end to end (in test mode): sign in as a seller, open your
    **Dashboard** and click **Set up payments** — Stripe's onboarding
    asks for test business details (use Stripe's test data). Then list
@@ -113,8 +124,55 @@ take real payments.
    with `4242 4242 4242 4242`. The order should show as **Paid** on
    the **Orders** page, and the listing as sold.
 
-Without Stripe keys the app still runs fine — checkout and onboarding
-just say "Payments aren't connected yet" instead of crashing.
+### Fastest payouts (Phase 2b) — how the payout rule works
+
+People often sell because they're in a pinch and need the money
+now, not after days or weeks on hold. So ONIT pays sellers on
+**shipment**, not on delivery — with one guardrail:
+
+- **Trusted seller** — Stripe onboarding complete (verified) AND
+  at least one completed deal. When they ship an order and add the
+  carrier + tracking number, the payout is released right away.
+  The buyer pays the full amount; ONIT keeps the 6% platform fee
+  and the seller's share goes to their bank (standard Stripe
+  payout, usually about 2 business days).
+- **New / unverified seller** — the payout stays **held** until
+  that first deal is completed (marked delivered, then completed).
+  Completing the deal releases it, and from then on they're a
+  trusted seller who gets paid on shipment. The hold is the fraud
+  protection: it stops someone shipping an empty box on a fresh
+  account and running off with the money.
+
+Mechanics worth knowing:
+
+- Sellers' Connect accounts are created with **manual payouts**
+  (`settings.payouts.schedule.interval = 'manual'` in the
+  onboarding route). With automatic payouts Stripe would send the
+  money on its own schedule and ONIT couldn't keep the
+  "paid on shipment" promise — manual means the platform decides
+  exactly when funds move. Accounts created before this change keep
+  their automatic schedule; switch them in the Stripe Dashboard
+  (Connect → the account → Payout settings).
+- The buyer's mailing address is collected at card checkout and
+  saved on the order; the seller ships to that address, and
+  tracking + that address together are the shipment proof.
+- A payout is never sent twice for the same order: the release
+  checks `payout_status` is still `held` and uses an idempotency
+  key (`onit-payout-<order-id>`) at Stripe.
+- **Instant payouts (optional, not built):** Stripe can pay an
+  eligible seller's debit card in ~30 minutes for about 1% of the
+  payout. That would be an opt-in extra on top of the standard
+  payout — see the note in `lib/payouts.ts`.
+- **Testing payouts:** in test mode, payouts are simulated and no
+  real money moves. Use Stripe's test Connect onboarding, pay with
+  a test card, then ship with any tracking number — the payout
+  shows as Released on the order page. Test mode needs a test
+  balance on the Connect account, which the test destination
+  charge provides.
+
+Without Stripe keys the app still runs fine — checkout, onboarding,
+and shipping with tracking just say "Payments aren't connected yet"
+instead of crashing.
 
 ## 6. Run it locally
 
