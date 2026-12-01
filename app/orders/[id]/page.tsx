@@ -4,7 +4,7 @@ import { getCurrentUser, getServerSupabase, isSupabaseConfigured } from "@/lib/s
 import { formatPrice } from "@/lib/demo-data";
 import { ORDER_FLOW, ORDER_STATUS_LABELS, PAYOUT_STATUS_LABELS } from "@/lib/types";
 import type { Order } from "@/lib/types";
-import { isTrustedSeller } from "@/lib/payouts";
+import { isTrustedSeller, releasePayout } from "@/lib/payouts";
 import OrderStatusActions from "@/components/OrderStatusActions";
 
 export const dynamic = "force-dynamic";
@@ -40,14 +40,44 @@ export default async function OrderDetailPage({
   // RLS only lets the buyer or seller read the order — everyone else
   // gets no row, which we show as "not found".
   if (error || !data) notFound();
-  const order = data as unknown as Order;
+  let order = data as unknown as Order;
 
   const isBuyer = order.buyer_id === user.id;
   const isSeller = order.seller_id === user.id;
   const currency = order.currency ?? "USD";
   const sellerTrusted = isTrustedSeller(order.seller ?? null);
-  const payoutStatus = order.payout_status ?? "held";
+  let payoutStatus = order.payout_status ?? "held";
   const hasTracking = Boolean(order.tracking_number);
+
+  // Payouts only move once the card payment has cleared (a first
+  // payout takes days to become available), so a due payout may
+  // still be waiting. Retry it whenever the seller opens the order
+  // — releasePayout is idempotent and no-ops while the funds are
+  // still clearing, so this is safe on every view. Best-effort:
+  // the Release payout button is the fallback.
+  const payoutDue =
+    isSeller &&
+    (payoutStatus === "held" || payoutStatus === "failed") &&
+    (order.status === "completed" ||
+      (order.status === "shipped" && hasTracking && sellerTrusted));
+  if (payoutDue) {
+    try {
+      const attempt = await releasePayout(order.id);
+      if (attempt.payoutStatus !== payoutStatus) {
+        const { data: fresh } = await supabase
+          .from("orders")
+          .select("*, listing:listings(*), buyer:profiles!orders_buyer_id_fkey(*), seller:profiles!orders_seller_id_fkey(*)")
+          .eq("id", id)
+          .single();
+        if (fresh) {
+          order = fresh as unknown as Order;
+          payoutStatus = order.payout_status ?? "held";
+        }
+      }
+    } catch {
+      // Best-effort only; the button below is the fallback.
+    }
+  }
   const addr = order.shipping_address?.address;
   const addressLine = addr
     ? [addr.line1, addr.line2, addr.city, addr.state, addr.postal_code, addr.country]

@@ -154,6 +154,19 @@ now, not after days or weeks on hold. So ONIT pays sellers on
 
 Mechanics worth knowing:
 
+- **Card payments have to clear before any payout can move.**
+  A payment lands in the seller's Stripe balance as PENDING and
+  only becomes AVAILABLE after Stripe's clearing delay — about 7
+  days for a brand-new account's first funds, then about 2 days.
+  So even for a trusted seller, a payout attempted the same day as
+  the purchase can't go out yet. `releasePayout` checks the
+  available balance first: if the money hasn't cleared it keeps
+  the payout HELD with a plain-words "still clearing" message
+  (never FAILED), and the release is retried automatically when
+  the seller opens the order page, or by hand with the Release
+  payout button (which also appears when a payout is failed, so a
+  real failure can always be retried). Only a genuine Stripe error
+  marks a payout FAILED.
 - Sellers' Connect accounts use **manual payouts**. Accounts v2
   has no payout-schedule field, so the onboarding route sets it
   with the v1 accounts update right after creating the v2 account

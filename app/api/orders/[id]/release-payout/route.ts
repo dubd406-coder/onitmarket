@@ -14,9 +14,10 @@ export const dynamic = "force-dynamic";
  * seller's payout release for an order (Phase 2b).
  *
  * Used when an order is completed (the first-deal hold lifts) and
- * as a retry when an earlier release failed. Only the seller can
- * call it, only while the payout is still held, and releasePayout
- * itself guards against paying twice. Returns the payout outcome.
+ * as a retry when an earlier release failed or the funds were still
+ * clearing. Only the seller can call it, only while the payout is
+ * still held or failed, and releasePayout itself guards against
+ * paying twice. Returns the payout outcome.
  */
 export async function POST(
   _request: Request,
@@ -69,7 +70,7 @@ export async function POST(
       { status: 403 }
     );
   }
-  if (order.payout_status !== "held") {
+  if (order.payout_status !== "held" && order.payout_status !== "failed") {
     return NextResponse.json({
       ok: false,
       payout_status: order.payout_status,

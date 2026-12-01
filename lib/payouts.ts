@@ -30,6 +30,21 @@ import { getServiceSupabase } from "@/lib/supabase-server";
  * itself is a standard Stripe payout to the seller's bank (usually
  * ~2 business days to arrive).
  *
+ * FUNDS HAVE TO CLEAR FIRST (verified Dec 1 2026): a card payment
+ * lands in the seller's Stripe balance as PENDING and only becomes
+ * AVAILABLE after Stripe's clearing delay — about 7 days for a
+ * brand-new account's first funds, then about 2 days. A payout
+ * needs available balance, so an immediate payout always fails
+ * with balance_insufficient while the payment is still clearing.
+ * releasePayout therefore checks the available balance BEFORE
+ * calling Stripe: if the money hasn't cleared yet it keeps the
+ * payout HELD with a plain-words "still clearing" message instead
+ * of failing it, and the release is retried automatically (the
+ * seller opening the order page) or by hand (Release payout
+ * button) once the funds land. A payout is only marked FAILED for
+ * a real Stripe error (e.g. no bank account on file) — and a
+ * failed payout can always be retried.
+ *
  * INSTANT PAYOUTS (optional faster lane, not implemented): Stripe
  * offers instant payouts to an eligible seller's debit card for
  * about 1% of the payout amount, arriving in ~30 minutes. To offer
@@ -70,7 +85,7 @@ export interface ReleasePayoutResult {
   /** Stripe payout id when one was created. */
   payoutId?: string | null;
   /** Machine-readable reason when nothing was paid out. */
-  reason?: "not_configured" | "not_trusted" | "not_shipped" | "already_released" | "failed" | "no_account" | "no_order";
+  reason?: "not_configured" | "not_trusted" | "not_shipped" | "already_released" | "failed" | "no_account" | "no_order" | "funds_clearing";
   /** Plain-words explanation, safe to show the seller. */
   message: string;
 }
@@ -129,8 +144,13 @@ export async function releasePayout(
     };
   }
 
-  // Never pay out twice for the same order.
-  if (order.payout_status !== "held") {
+  // Never pay out twice for the same order — but a FAILED payout
+  // is retryable (same idempotency key below, so Stripe can never
+  // create a second payout for this order).
+  if (
+    order.payout_status === "released" ||
+    order.payout_status === "paid"
+  ) {
     return {
       ok: false,
       payoutStatus: order.payout_status as PayoutStatus,
@@ -138,9 +158,7 @@ export async function releasePayout(
       message:
         order.payout_status === "released"
           ? "Payout already released — funds on the way to the seller's bank."
-          : order.payout_status === "paid"
-            ? "Payout already paid to the seller's bank."
-            : "Payout was already handled for this order.",
+          : "Payout already paid to the seller's bank.",
     };
   }
 
@@ -213,12 +231,60 @@ export async function releasePayout(
 
   // Create the payout on the seller's Connect account: the seller's
   // share (order total minus the platform fee) moves to their bank.
+  // First check the AVAILABLE balance: a card payment sits in
+  // PENDING until Stripe clears it (about 7 days for a new
+  // account's first funds, then about 2 days), and a payout needs
+  // available balance. If the money hasn't cleared yet, keep the
+  // payout held with a plain-words message — do not call Stripe
+  // and do not mark it failed. The release is retried automatically
+  // (seller opening the order page) or by hand (Release payout).
+  const currencyLower = (order.currency ?? "USD").toLowerCase();
+  let balanceChecked = false;
+  let availableCents = 0;
+  try {
+    const balance = await stripe.balance.retrieve(
+      {},
+      { stripeAccount: sellerAccountId }
+    );
+    availableCents = balance.available
+      .filter((b) => b.currency === currencyLower)
+      .reduce((sum, b) => sum + b.amount, 0);
+    balanceChecked = true;
+  } catch (err) {
+    // Balance unreadable — fall through and let the payout attempt
+    // itself surface the real error instead of guessing.
+    console.error(
+      "[payouts] balance check failed for order",
+      order.id,
+      err instanceof Error ? err.message : err
+    );
+  }
+  if (balanceChecked && availableCents < order.seller_amount_cents) {
+    // Funds still clearing — not a failure. If an earlier attempt
+    // marked this 'failed', put it back to 'held' so the retry
+    // paths treat it as waiting, not broken.
+    if (order.payout_status === "failed") {
+      await service
+        .from("orders")
+        .update({ payout_status: "held" })
+        .eq("id", order.id)
+        .eq("payout_status", "failed");
+    }
+    return {
+      ok: false,
+      payoutStatus: "held",
+      reason: "funds_clearing",
+      message:
+        "The card payment is still clearing — the payout releases automatically once the funds are available (a first payout usually takes a few days to clear).",
+    };
+  }
+
   let payout;
   try {
     payout = await stripe.payouts.create(
       {
         amount: order.seller_amount_cents,
-        currency: (order.currency ?? "USD").toLowerCase(),
+        currency: currencyLower,
       },
       {
         stripeAccount: sellerAccountId,
@@ -226,6 +292,34 @@ export async function releasePayout(
       }
     );
   } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code ?? "")
+        : "";
+    // balance_insufficient is the same clearing wait as above (the
+    // balance moved between the check and the payout call, or the
+    // check was skipped). Keep it held, never failed.
+    if (code === "balance_insufficient") {
+      if (order.payout_status === "failed") {
+        await service
+          .from("orders")
+          .update({ payout_status: "held" })
+          .eq("id", order.id)
+          .eq("payout_status", "failed");
+      }
+      console.error(
+        "[payouts] payout create failed (funds clearing) for order",
+        order.id,
+        err instanceof Error ? err.message : err
+      );
+      return {
+        ok: false,
+        payoutStatus: "held",
+        reason: "funds_clearing",
+        message:
+          "The card payment is still clearing — the payout releases automatically once the funds are available (a first payout usually takes a few days to clear).",
+      };
+    }
     console.error(
       "[payouts] payout create failed for order",
       order.id,
@@ -258,7 +352,7 @@ export async function releasePayout(
       stripe_payout_id: payout.id,
     })
     .eq("id", order.id)
-    .eq("payout_status", "held")
+    .in("payout_status", ["held", "failed"])
     .select("id")
     .limit(1);
   if (!updated || updated.length === 0) {

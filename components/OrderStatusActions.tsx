@@ -143,7 +143,7 @@ export default function OrderStatusActions({
     (isBuyer || isSeller) && status === "delivered";
   const showRelease =
     isSeller &&
-    payoutStatus === "held" &&
+    (payoutStatus === "held" || payoutStatus === "failed") &&
     (status === "completed" || (status === "shipped" && hasTracking));
   if (!showShip && !showDelivered && !showCompleted && !showRelease) {
     return (
@@ -189,7 +189,7 @@ export default function OrderStatusActions({
             disabled={busy}
             onClick={releasePayoutNow}
           >
-            Release payout
+            {payoutStatus === "failed" ? "Retry payout" : "Release payout"}
           </button>
         )}
       </div>
