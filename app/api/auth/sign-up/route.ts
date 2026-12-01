@@ -23,7 +23,8 @@ export async function POST(request: Request) {
       new URL(
         `/auth/sign-up?error=${encodeURIComponent(message)}`,
         request.url
-      )
+      ),
+      303
     );
 
   if (!isSupabaseConfigured()) {
@@ -57,8 +58,9 @@ export async function POST(request: Request) {
       new URL(
         `/auth/sign-up?sent=1&email=${encodeURIComponent(email)}`,
         request.url
-      )
+      ),
+      303
     );
   }
-  return NextResponse.redirect(new URL("/dashboard", request.url));
+  return NextResponse.redirect(new URL("/dashboard", request.url), 303);
 }

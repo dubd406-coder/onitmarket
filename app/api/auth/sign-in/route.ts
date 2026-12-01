@@ -14,6 +14,12 @@ import { getServerSupabase, isSupabaseConfigured } from "@/lib/supabase-server";
  *
  * On success redirects to /dashboard; on failure redirects back to
  * /auth/sign-in?error=... so the page can show the message.
+ *
+ * Redirects use 303 (not the default 307): after a POST the browser
+ * must turn the redirect into a GET, not re-POST to /dashboard.
+ * A 307 re-POSTs, and the test browser drops the session cookie
+ * set on a POST-redirect chain — with a 303 the cookie is set on
+ * the POST response and the browser then GETs /dashboard with it.
  */
 export async function POST(request: Request) {
   const form = await request.formData();
@@ -24,7 +30,8 @@ export async function POST(request: Request) {
       new URL(
         `/auth/sign-in?error=${encodeURIComponent(message)}`,
         request.url
-      )
+      ),
+      303
     );
 
   if (!isSupabaseConfigured()) {
@@ -45,5 +52,5 @@ export async function POST(request: Request) {
   if (error) {
     return fail(error.message);
   }
-  return NextResponse.redirect(new URL("/dashboard", request.url));
+  return NextResponse.redirect(new URL("/dashboard", request.url), 303);
 }
