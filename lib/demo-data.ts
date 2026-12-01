@@ -8,14 +8,23 @@ import type { Bid, Category, Listing, Profile, TradeProposal } from "./types";
  */
 
 export const DEMO_CATEGORIES: Category[] = [
-  { id: "demo-cat-electronics", slug: "electronics", name: "Electronics", emoji: "📱", description: "Phones, gadgets, and accessories." },
+  { id: "demo-cat-electronics", slug: "electronics", name: "Electronics", emoji: "📱", description: "Phones, gadgets, TVs, and accessories." },
   { id: "demo-cat-home", slug: "home-goods", name: "Home Goods", emoji: "🏠", description: "Furniture, decor, and everyday essentials." },
-  { id: "demo-cat-vehicles", slug: "vehicles", name: "Vehicles", emoji: "🚗", description: "Cars, bikes, scooters, and tools." },
+  { id: "demo-cat-vehicles", slug: "vehicles", name: "Vehicles", emoji: "🚗", description: "Cars, trucks, and auto parts." },
   { id: "demo-cat-fashion", slug: "fashion", name: "Fashion", emoji: "👕", description: "Clothing, shoes, and personal style." },
   { id: "demo-cat-family", slug: "family", name: "Family", emoji: "🧸", description: "Kids, nursery, and everyday family needs." },
   { id: "demo-cat-office", slug: "office", name: "Office", emoji: "💼", description: "Work gear, desks, and productivity picks." },
   { id: "demo-cat-pets", slug: "pets", name: "Pets", emoji: "🐾", description: "Pet supplies, care, and accessories." },
   { id: "demo-cat-services", slug: "services", name: "Services", emoji: "🛠️", description: "Local help, repairs, and skilled work." },
+  { id: "demo-cat-homes-for-sale", slug: "homes-for-sale", name: "Homes for Sale", emoji: "🏡", description: "Houses, condos, and land for sale." },
+  { id: "demo-cat-homes-for-rent", slug: "homes-for-rent", name: "Homes for Rent", emoji: "🔑", description: "Houses, apartments, and rooms for rent." },
+  { id: "demo-cat-rvs", slug: "rvs", name: "RVs & Campers", emoji: "🚐", description: "Motorhomes, travel trailers, and campers." },
+  { id: "demo-cat-boats", slug: "boats", name: "Boats & Watercraft", emoji: "⛵", description: "Boats, jet skis, and watercraft." },
+  { id: "demo-cat-motorcycles", slug: "motorcycles", name: "Motorcycles", emoji: "🏍️", description: "Motorcycles, dirt bikes, and parts." },
+  { id: "demo-cat-atvs", slug: "atvs", name: "ATVs & Four Wheelers", emoji: "🛻", description: "ATVs, UTVs, and four wheelers." },
+  { id: "demo-cat-e-bikes", slug: "e-bikes", name: "E-Bikes", emoji: "⚡", description: "Electric bikes and e-scooters." },
+  { id: "demo-cat-sports", slug: "sports", name: "Sports & Outdoors", emoji: "⚽", description: "Sports gear, fitness, and outdoor equipment." },
+  { id: "demo-cat-computers", slug: "computers", name: "Computers", emoji: "💻", description: "Laptops, desktops, parts, and accessories." },
 ];
 
 const DEMO_PROFILE = (id: string, username: string, displayName: string): Profile => ({
