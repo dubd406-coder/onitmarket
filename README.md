@@ -31,7 +31,7 @@ onitmarket.com look: dark navy, lime green, Arial/Helvetica.
   auction wins.
 - **Payments (Stripe Connect)** — sellers onboard through Stripe
   Express from the dashboard; buyers pay by card through Stripe
-  Checkout (platform fee, default 5%, configurable with
+  Checkout (platform fee, default 6%, configurable with
   `PLATFORM_FEE_PERCENT`). Orders track paid → shipped → delivered →
   completed, with an amount breakdown and Stripe receipt link.
   Auction winners pay from the listing page with a **Pay now** button.

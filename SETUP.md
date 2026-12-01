@@ -100,7 +100,7 @@ take real payments.
    available for your country. Sellers onboard through the app —
    no Dashboard setup per seller is needed.
 4. Platform fee: `PLATFORM_FEE_PERCENT` in `.env.local` is the fee
-   ONIT keeps on each order, in percent. It defaults to **5** — change
+   ONIT keeps on each order, in percent. It defaults to **6** — change
    that one number to change the fee everywhere. Restart the dev
    server after editing it.
 5. Run migration `003_payments.sql` in Supabase (step 2 above) if you

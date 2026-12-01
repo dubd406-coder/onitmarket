@@ -20,12 +20,12 @@ import Stripe from "stripe";
 /**
  * THE platform fee, in percent of the order total.
  * Change PLATFORM_FEE_PERCENT in .env.local (or Vercel env vars) to
- * change it — no code changes needed. Default: 5%.
+ * change it — no code changes needed. Default: 6%.
  */
 export const PLATFORM_FEE_PERCENT: number = (() => {
   const raw = Number(process.env.PLATFORM_FEE_PERCENT);
   if (Number.isFinite(raw) && raw >= 0 && raw <= 100) return raw;
-  return 5;
+  return 6;
 })();
 
 export function isStripeConfigured(): boolean {
