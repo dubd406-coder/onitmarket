@@ -11,17 +11,33 @@ import { getCurrentUser } from "@/lib/supabase-server";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  const url = new URL(request.url);
   const cookieHeader = request.headers.get("cookie") ?? "";
   const names = cookieHeader
     .split(";")
     .map((c) => c.trim().split("=")[0])
     .filter(Boolean);
   const user = await getCurrentUser();
+
+  // ?redir=1 — sets onit-diag and 307-redirects to the plain endpoint.
+  // Tests whether this browser keeps a cookie set on a REDIRECT
+  // response (the sign-in route sets the session cookie on a 307).
+  if (url.searchParams.get("redir") === "1") {
+    const res = NextResponse.redirect(new URL("/api/debug-session", url));
+    res.cookies.set("onit-diag", "1", {
+      path: "/",
+      maxAge: 3600,
+      sameSite: "lax",
+    });
+    return res;
+  }
+
   const res = NextResponse.json({
-    host: new URL(request.url).host,
+    host: url.host,
     cookieNames: names,
     hasSupabaseAuthCookie: names.some((n) => n.startsWith("sb-")),
     sawTestCookie: names.includes("onit-diag"),
+    sawBigCookie: names.includes("onit-big"),
     user: user ? { id: user.id, email: user.email } : null,
   });
   // Test cookie: tells us whether this browser accepts cookies the
@@ -34,5 +50,15 @@ export async function GET(request: Request) {
     maxAge: 3600,
     sameSite: "lax",
   });
+  // ?big=1 — also sets a ~2671-byte cookie (same size as the real
+  // Supabase session cookie). Tests whether SIZE is why the browser
+  // drops the session cookie while keeping the 1-byte test cookie.
+  if (url.searchParams.get("big") === "1") {
+    res.cookies.set("onit-big", "x".repeat(2671), {
+      path: "/",
+      maxAge: 3600,
+      sameSite: "lax",
+    });
+  }
   return res;
 }
