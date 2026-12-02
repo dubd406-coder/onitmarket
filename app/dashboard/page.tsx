@@ -2,12 +2,18 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentProfile, getCurrentUser, getServerSupabase, isSupabaseConfigured } from "@/lib/supabase-server";
 import { isStripeConfigured } from "@/lib/stripe";
+import {
+  getPromotionDays,
+  getPromotionPriceCents,
+  isPromoted,
+} from "@/lib/promotions";
 import { formatPrice } from "@/lib/demo-data";
 import { tradeStatusLabel, tradeTypeLabel } from "@/lib/auction";
 import { finalizeAuctionIfEnded } from "@/lib/auction-server";
 import type { Listing, Offer, TradeProposal } from "@/lib/types";
 import OnboardingButton from "@/components/OnboardingButton";
 import PayNowButton from "@/components/PayNowButton";
+import PromoteButton from "@/components/PromoteButton";
 
 export const dynamic = "force-dynamic";
 
@@ -198,6 +204,7 @@ export default async function DashboardPage({
                 <th>Type</th>
                 <th>Price</th>
                 <th>Status</th>
+                <th>Promoted</th>
                 <th></th>
               </tr>
             </thead>
@@ -219,9 +226,22 @@ export default async function DashboardPage({
                   </td>
                   <td>{l.status}</td>
                   <td>
+                    {isPromoted(l) && l.promoted_until
+                      ? `Promoted until ${new Date(l.promoted_until).toLocaleDateString()}`
+                      : "—"}
+                  </td>
+                  <td>
                     <Link className="btn ghost small" href={`/listings/${l.id}/edit`}>
                       Edit
-                    </Link>
+                    </Link>{" "}
+                    {l.status === "active" && isStripeConfigured() && (
+                      <PromoteButton
+                        listingId={l.id}
+                        priceCents={getPromotionPriceCents()}
+                        days={getPromotionDays()}
+                        label="Promote"
+                      />
+                    )}
                   </td>
                 </tr>
               ))}

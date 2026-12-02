@@ -84,6 +84,12 @@ header {
   font-size: 11px;
   font-weight: 900;
 }
+/* Promoted listings (Phase 5C) — gold so the paid boost is
+   unmistakable, and labeled "Promoted" everywhere it appears. */
+.pill.promoted {
+  background: #fef08a;
+  color: #713f12;
+}
 
 /* --- Hero --- */
 .hero {

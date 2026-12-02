@@ -37,6 +37,15 @@ onitmarket.com look: dark navy, lime green, Arial/Helvetica.
   yet: every deal is a clearly labeled example with an example
   price and no outbound link. Affiliate applications are
   Derrick's (business + tax info); see SETUP.md.
+- **Promoted listings (Phase 5C)** — a seller pays a flat fee
+  (default $5 for 7 days; `PROMOTED_LISTING_PRICE_CENTS` /
+  `PROMOTED_LISTING_DAYS`) to boost one of their own listings to
+  the top of browse, search, and the homepage, clearly labeled
+  "Promoted". The promotion activates only when the Stripe
+  Checkout session completes (webhook); a second purchase extends
+  it. ONIT keeps the whole fee — it is not a marketplace sale, so
+  no platform fee and no seller payout apply. Display ads and
+  brand sponsors come later, once traffic grows.
 - **Payments (Stripe Connect, Accounts v2)** — sellers onboard through Stripe
   Connect from the dashboard; buyers pay by card through Stripe
   Checkout (platform fee, default 6%, configurable with
@@ -92,7 +101,8 @@ lib/                  Supabase clients, types, demo data, auction rules
                       (lib/auction-server.ts), Stripe helpers (lib/stripe.ts),
                       payout rule + release (lib/payouts.ts),
                       Partner Deals providers + example deals
-                      (lib/partner-deals.ts)
+                      (lib/partner-deals.ts), promoted listings
+                      (lib/promotions.ts + components/PromoteButton.tsx)
 supabase/schema.sql   Full database schema + RLS policies + storage
 supabase/migrations/002_auctions_trades.sql
                       Phase 3: bids, trade proposals, notifications
@@ -101,6 +111,12 @@ supabase/migrations/003_payments.sql
 supabase/migrations/004_payouts.sql
                       Phase 2b: tracking + payout status on orders,
                       completed-deal counting on profiles
+supabase/migrations/005_categories.sql
+                      9 more categories (homes, RVs, boats, motorcycles,
+                      ATVs, e-bikes, sports, computers)
+supabase/migrations/006_promotions.sql
+                      Phase 5C: promotions table + promoted_until on
+                      listings
 SETUP.md              Step-by-step setup for Derrick
 ```
 

@@ -40,6 +40,28 @@ export interface ListingPhoto {
   position: number;
 }
 
+/** A promotion purchase (Phase 5C): one flat-fee boost of a listing. */
+export type PromotionStatus = "pending" | "paid";
+
+export interface Promotion {
+  id: string;
+  listing_id: string;
+  seller_id: string;
+  /** Flat fee paid, in cents (default $5). */
+  amount_cents: number;
+  /** Days this purchase buys (default 7). */
+  duration_days: number;
+  stripe_checkout_session_id: string | null;
+  status: PromotionStatus;
+  /** The window this purchase covers; null until the webhook
+      activates the promotion on payment. */
+  starts_at: string | null;
+  ends_at: string | null;
+  created_at: string;
+  updated_at: string;
+  listing?: Listing | null;
+}
+
 export interface Listing {
   id: string;
   seller_id: string;
@@ -61,6 +83,11 @@ export interface Listing {
   current_bid_cents: number | null;
   /** Set when an ended auction is finalized; null until then. */
   auction_winner_id: string | null;
+  /** Promoted listings (Phase 5C): the listing is boosted to the
+      top of browse/search/homepage while this is in the future.
+      Null = never promoted. Expired promotions drop back on their
+      own — nothing has to unset the column. */
+  promoted_until?: string | null;
   created_at: string;
   updated_at: string;
   category?: Category | null;

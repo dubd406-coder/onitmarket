@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getBrowserSupabase, isSupabaseConfigured } from "@/lib/supabase-client";
 import { DEMO_CATEGORIES, DEMO_LISTINGS } from "@/lib/demo-data";
+import { sortPromotedFirst } from "@/lib/promotions";
 import type { Category, Listing } from "@/lib/types";
 import ListingCard from "@/components/ListingCard";
 
@@ -40,7 +41,10 @@ export default function BrowsePage() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const now = new Date();
-    return listings.filter((l) => {
+    // Filters first, then promoted listings on top — a promotion
+    // never overrides the search, category, or type the buyer picked.
+    return sortPromotedFirst(
+      listings.filter((l) => {
       // Ended auctions are over — don't show them in browse.
       if (
         l.listing_type === "auction" &&
@@ -57,7 +61,8 @@ export default function BrowsePage() {
       const matchesCategory = category === "all" || l.category_id === category;
       const matchesType = type === "all" || l.listing_type === type;
       return matchesText && matchesCategory && matchesType;
-    });
+      })
+    );
   }, [listings, query, category, type]);
 
   return (

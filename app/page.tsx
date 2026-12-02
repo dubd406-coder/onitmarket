@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getServerSupabase, isSupabaseConfigured } from "@/lib/supabase-server";
 import { DEMO_LISTINGS, formatPrice } from "@/lib/demo-data";
+import { sortPromotedFirst } from "@/lib/promotions";
 import {
   EXAMPLE_PRODUCTS,
   getDropShipProvider,
@@ -16,14 +17,16 @@ async function getFeaturedListings(): Promise<Listing[]> {
   try {
     const supabase = await getServerSupabase();
     if (!supabase) return DEMO_LISTINGS;
+    // Fetch more than we show, so a promoted listing that isn't
+    // among the 6 newest still gets its top spot (Phase 5C).
     const { data, error } = await supabase
       .from("listings")
       .select("*, category:categories(*), seller:profiles!listings_seller_id_fkey(*), photos:listing_photos(*)")
       .eq("status", "active")
       .order("created_at", { ascending: false })
-      .limit(6);
+      .limit(20);
     if (error || !data || data.length === 0) return DEMO_LISTINGS;
-    return data as unknown as Listing[];
+    return sortPromotedFirst(data as unknown as Listing[]).slice(0, 6);
   } catch {
     return DEMO_LISTINGS;
   }

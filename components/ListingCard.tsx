@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Listing } from "@/lib/types";
+import { isPromoted } from "@/lib/promotions";
 import { DEMO_ART, priceLabel, typePill } from "@/lib/demo-data";
 
 export default function ListingCard({ listing }: { listing: Listing }) {
@@ -26,7 +27,10 @@ export default function ListingCard({ listing }: { listing: Listing }) {
           )}
         </div>
         <div className="listing-body">
-          <span className="pill">{typePill(listing)}</span>
+          <span className="pill">{typePill(listing)}</span>{" "}
+          {isPromoted(listing) && (
+            <span className="pill promoted">⭐ Promoted</span>
+          )}
           <h3>{listing.title}</h3>
           <p className="muted">
             {listing.description ?? ""}

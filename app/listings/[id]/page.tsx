@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCurrentUser, getServerSupabase, isSupabaseConfigured } from "@/lib/supabase-server";
 import { isStripeConfigured } from "@/lib/stripe";
+import { getPromotionDays, getPromotionPriceCents, isPromoted } from "@/lib/promotions";
 import {
   DEMO_ART,
   DEMO_BIDS,
@@ -29,6 +30,7 @@ import BidHistory from "@/components/BidHistory";
 import TradeForm from "@/components/TradeForm";
 import TradeActions from "@/components/TradeActions";
 import PayNowButton from "@/components/PayNowButton";
+import PromoteButton from "@/components/PromoteButton";
 
 export const dynamic = "force-dynamic";
 
@@ -88,15 +90,19 @@ async function getTrades(listingId: string): Promise<TradeProposal[]> {
 
 export default async function ListingDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ promote?: string }>;
 }) {
   const { id } = await params;
+  const { promote } = await searchParams;
   let listing = await getListing(id);
   if (!listing) notFound();
 
   const user = await getCurrentUser();
   const isOwner = user?.id === listing.seller_id;
+  const promoted = isPromoted(listing);
   const isDemo = listing.id.startsWith("demo-");
 
   const bids = await getBids(listing.id);
@@ -191,6 +197,12 @@ export default async function ListingDetailPage({
         <p className="muted" style={{ marginBottom: 16 }}>
           <Link href="/browse">← Back to browse</Link>
         </p>
+        {promote === "cancelled" && (
+          <div className="notice" style={{ marginBottom: 16 }}>
+            Promotion checkout was cancelled — your listing wasn&apos;t
+            charged and nothing changed.
+          </div>
+        )}
         <div className="detail">
           <div>
             <div className="detail-photo">
@@ -211,7 +223,8 @@ export default async function ListingDetailPage({
             )}
 
             <div style={{ marginTop: 24 }}>
-              <span className="pill">{typePill(listing)}</span>
+              <span className="pill">{typePill(listing)}</span>{" "}
+              {promoted && <span className="pill promoted">⭐ Promoted</span>}
               <h2 style={{ marginTop: 12 }}>{listing.title}</h2>
               <p className="muted">{listing.description}</p>
               <div className="meta-row">
@@ -309,6 +322,47 @@ export default async function ListingDetailPage({
                     Edit this listing
                   </Link>
                 </p>
+              )}
+              {isOwner && !isDemo && listing.status === "active" && (
+                <div style={{ marginTop: 16, borderTop: "1px solid var(--border)", paddingTop: 16 }}>
+                  <h3 style={{ marginTop: 0 }}>Promote this listing ⭐</h3>
+                  {promoted && listing.promoted_until ? (
+                    <p className="form-ok">
+                      Promoted until{" "}
+                      {new Date(listing.promoted_until).toLocaleString()} — it
+                      shows first in browse, search, and the homepage.
+                    </p>
+                  ) : (
+                    <p className="muted">
+                      Boost this listing to the top of browse, search, and the
+                      homepage for {getPromotionDays()} days. Promoted
+                      listings are clearly labeled &ldquo;Promoted&rdquo;.
+                    </p>
+                  )}
+                  {isStripeConfigured() ? (
+                    <PromoteButton
+                      listingId={listing.id}
+                      priceCents={getPromotionPriceCents()}
+                      days={getPromotionDays()}
+                      label={
+                        promoted
+                          ? `Extend promotion — $${(getPromotionPriceCents() / 100).toFixed(2)} for ${getPromotionDays()} days`
+                          : undefined
+                      }
+                    />
+                  ) : (
+                    <p className="muted">
+                      Payments aren&apos;t connected yet — promotions will be
+                      available once Stripe is set up.
+                    </p>
+                  )}
+                  {promoted && (
+                    <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>
+                      Promoting again extends your current promotion instead
+                      of replacing it.
+                    </p>
+                  )}
+                </div>
               )}
             </div>
 

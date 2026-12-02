@@ -26,6 +26,13 @@ messages you need a free Supabase project. This guide walks through it.
    `orders`, the buyer's confirmed mailing address, and a
    completed-deal counter on `profiles`). Run it **after**
    `003_payments.sql`.
+6. Then do the same with `supabase/migrations/005_categories.sql`
+   (9 more categories — homes, RVs, boats, motorcycles, ATVs,
+   e-bikes, sports, computers). Run it **after** `004_payouts.sql`.
+7. Then do the same with `supabase/migrations/006_promotions.sql`
+   (Phase 5C: promoted listings — `promotions` table +
+   `promoted_until` on `listings`). Run it **after**
+   `005_categories.sql`.
 6. Together they create:
    - Tables: `profiles`, `categories` (seeded with 8 categories),
      `listings`, `listing_photos`, `offers`, `messages`, `waitlist`.
@@ -362,6 +369,55 @@ shipping. Amazon and Temu are never dropship suppliers (their
 retail sites prohibit retail dropshipping); they stay in Partner
 Deals as affiliate links only.
 
+## 11. Promoted listings (Phase 5C) — first ad product
+
+Built and live: a seller can pay a flat fee to boost one of their
+own listings to the top of browse, search, and the homepage for a
+set number of days. **Default: $5 for 7 days.** Change it with env
+vars (no code change needed):
+
+- `PROMOTED_LISTING_PRICE_CENTS` — flat fee in cents (default 500).
+- `PROMOTED_LISTING_DAYS` — days one purchase buys (default 7).
+
+How it works:
+
+- The seller clicks **Promote** on their own listing (dashboard or
+  listing page) and pays by card through Stripe Checkout
+  (`POST /api/listings/[id]/promote`). Only the listing's owner can
+  promote it, and only while the listing is active.
+- This is a **platform payment** — ONIT keeps the whole fee. It is
+  NOT a marketplace sale: no 6% platform fee, no seller payout, and
+  the seller needs no Stripe Connect account to buy one.
+- The promotion only becomes active when the webhook sees
+  `checkout.session.completed` (metadata `type: "promotion"`) — it
+  sets `listings.promoted_until` and marks the promotion paid. A
+  failed or expired session never activates anything, and the
+  pending promotion row is removed. No new webhook event is needed:
+  the existing endpoint already listens to
+  `checkout.session.completed` / `async_payment_failed` / `expired`.
+- A second purchase **extends** the current promotion: the new
+  period starts at the existing `promoted_until` when the listing
+  is still promoted, otherwise now. Expired promotions drop back
+  automatically — nothing has to unset the column.
+- Promoted listings are always labeled **"Promoted"** (gold badge)
+  on cards, the listing page, and the dashboard, and they still
+  respect the buyer's category/search/type filters — promotion only
+  changes the order, never what matches.
+- After checkout, `/checkout/success` confirms the promotion and
+  its end date.
+
+Database: run `supabase/migrations/006_promotions.sql` in the
+Supabase SQL Editor (it creates the `promotions` table and adds
+`promoted_until` to `listings`). Until it runs, the Promote button
+says so plainly instead of failing with a database error, and
+browse/homepage simply show no promoted listings.
+
+Display ads and brand sponsors come later, once traffic grows:
+promoted listings are the ad product that earns at any traffic
+level, because sellers pay for visibility rather than eyeballs.
+AdSense/AdMob accounts are Derrick's (business info) when the time
+comes.
+
 ## Troubleshooting
 
 - **"Supabase isn't connected yet" banner:** `.env.local` is missing or
@@ -390,6 +446,10 @@ Deals as affiliate links only.
   `STRIPE_WEBHOOK_SECRET` matches the endpoint's signing secret.
   Locally, use the Stripe CLI (`stripe listen`) — the Dashboard
   endpoint can't reach localhost.
+- **"Promotions aren't set up yet":** run
+  `supabase/migrations/006_promotions.sql` in the Supabase SQL
+  Editor (see §11) — it creates the `promotions` table and adds
+  `promoted_until` to `listings`.
 - **Google sign-in fails with `redirect_uri_mismatch`:** the redirect URI
   in Google Cloud Console must exactly match the one Supabase shows on
   the Google provider page.

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
+import { promotionStartFor } from "@/lib/promotions";
 import { getServiceSupabase } from "@/lib/supabase-server";
 
 export const dynamic = "force-dynamic";
@@ -13,8 +14,12 @@ export const dynamic = "force-dynamic";
  *
  * Events handled:
  *   checkout.session.completed        → order paid, listing sold
+ *                                     (or promotion activated, when
+ *                                     metadata.type is "promotion")
  *   checkout.session.async_payment_failed → order cancelled
+ *                                     (or pending promotion removed)
  *   checkout.session.expired          → order cancelled
+ *                                     (or pending promotion removed)
  * Anything else is logged and ignored (200, no crash).
  *
  * Configure the endpoint in Stripe (Dashboard → Developers →
@@ -63,6 +68,15 @@ export async function POST(request: Request) {
 
   if (event.type === "checkout.session.completed") {
     const session = event.data.object as Stripe.Checkout.Session;
+
+    // Promotion payment (Phase 5C): activate the promotion ONLY on
+    // a completed session — never on an unpaid one. The session's
+    // metadata.type is "promotion" (order sessions don't set type).
+    if (session.metadata?.type === "promotion") {
+      await activatePromotion(session, service);
+      return NextResponse.json({ received: true });
+    }
+
     const orderId = session.metadata?.order_id;
     const paymentIntentId =
       typeof session.payment_intent === "string"
@@ -155,6 +169,27 @@ export async function POST(request: Request) {
     event.type === "checkout.session.expired"
   ) {
     const session = event.data.object as Stripe.Checkout.Session;
+
+    // A failed/expired promotion session never activates — just
+    // drop the pending promotion row so it doesn't linger.
+    if (session.metadata?.type === "promotion") {
+      const promotionId = session.metadata?.promotion_id;
+      if (promotionId) {
+        await service
+          .from("promotions")
+          .delete()
+          .eq("id", promotionId)
+          .eq("status", "pending");
+      } else {
+        await service
+          .from("promotions")
+          .delete()
+          .eq("stripe_checkout_session_id", session.id)
+          .eq("status", "pending");
+      }
+      return NextResponse.json({ received: true });
+    }
+
     const orderId = session.metadata?.order_id;
     if (orderId) {
       // Only cancel orders still waiting for payment.
@@ -175,4 +210,96 @@ export async function POST(request: Request) {
 
   console.log(`[stripe webhook] unhandled event type: ${event.type}`);
   return NextResponse.json({ received: true });
+}
+
+/**
+ * Activate a paid promotion (Phase 5C). Called only from
+ * checkout.session.completed, so a promotion can never activate
+ * on an unpaid session.
+ *
+ * - Finds the promotion by metadata, falling back to the session id.
+ * - Idempotent: a promotion already marked paid is left alone
+ *   (e.g. a duplicate delivery).
+ * - A second purchase EXTENDS the current promotion: the new period
+ *   starts at the existing promoted_until when the listing is still
+ *   promoted, otherwise now. The listing's promoted_until is then
+ *   set to the new end date.
+ */
+async function activatePromotion(
+  session: Stripe.Checkout.Session,
+  service: NonNullable<ReturnType<typeof getServiceSupabase>>
+): Promise<void> {
+  type WebhookPromotion = {
+    id: string;
+    listing_id: string;
+    status: string;
+    duration_days: number;
+  };
+  const promotionId = session.metadata?.promotion_id;
+  let promotion: WebhookPromotion | null = null;
+  if (promotionId) {
+    const { data } = await service
+      .from("promotions")
+      .select("id, listing_id, status, duration_days")
+      .eq("id", promotionId)
+      .single();
+    promotion = (data as unknown as WebhookPromotion | null) ?? null;
+  }
+  if (!promotion) {
+    const { data } = await service
+      .from("promotions")
+      .select("id, listing_id, status, duration_days")
+      .eq("stripe_checkout_session_id", session.id)
+      .single();
+    promotion = (data as unknown as WebhookPromotion | null) ?? null;
+  }
+  if (!promotion) {
+    console.error(
+      "[stripe webhook] checkout.session.completed (promotion) with no matching promotion:",
+      session.id
+    );
+    return;
+  }
+
+  // Already handled (e.g. a duplicate delivery) — stay idempotent.
+  if (promotion.status !== "pending") return;
+
+  const { data: listingRow } = await service
+    .from("listings")
+    .select("id, promoted_until")
+    .eq("id", promotion.listing_id)
+    .single();
+  if (!listingRow) {
+    console.error(
+      "[stripe webhook] promotion with no matching listing:",
+      promotion.id
+    );
+    return;
+  }
+  const listing = listingRow as unknown as {
+    id: string;
+    promoted_until: string | null;
+  };
+
+  const now = new Date();
+  const startsAt = promotionStartFor(listing, now);
+  const endsAt = new Date(
+    startsAt.getTime() + promotion.duration_days * 24 * 60 * 60 * 1000
+  );
+
+  await service
+    .from("promotions")
+    .update({
+      status: "paid",
+      starts_at: startsAt.toISOString(),
+      ends_at: endsAt.toISOString(),
+      stripe_checkout_session_id: session.id,
+    })
+    .eq("id", promotion.id)
+    .eq("status", "pending");
+
+  await service
+    .from("listings")
+    .update({ promoted_until: endsAt.toISOString() })
+    .eq("id", listing.id);
 }
