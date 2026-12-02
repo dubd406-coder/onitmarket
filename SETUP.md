@@ -331,6 +331,33 @@ code or a commit — credentials live in env vars only. Update
 `/affiliate-disclosure` the day the first program goes live (it
 currently says no affiliate links exist yet).
 
+## 10. Dropshipping catalog (Phase 5B) — supplier accounts (Derrick)
+
+The foundation is built and live: a dropshipping catalog
+(`/catalog`), a supplier abstraction (`lib/dropship.ts`) for
+CJdropshipping, AliExpress Dropshipping, Zendrop, and Spocket.
+**No supplier is connected yet** — every product is a labeled
+example with an example supplier cost and example catalog price
+(illustrating the 15–30% margin target) and no checkout. Do not
+edit the example prices into "real" ones; live prices come from
+each supplier's API once it is connected, set from the live
+supplier cost plus ONIT's margin.
+
+What only Derrick can do — create each supplier account with the
+business's own info (Gizmo can't apply in his name). API keys go
+in env vars only, never in code or a commit:
+
+- **CJdropshipping** (cjdropshipping.com).
+- **AliExpress Dropshipping API**.
+- **Zendrop** (zendrop.com).
+- **Spocket** (spocket.co).
+
+Rules that apply once a supplier is connected: the supplier ships
+directly to the buyer — ONIT holds no inventory, warehouse, or
+shipping. Amazon and Temu are never dropship suppliers (their
+retail sites prohibit retail dropshipping); they stay in Partner
+Deals as affiliate links only.
+
 ## Troubleshooting
 
 - **"Supabase isn't connected yet" banner:** `.env.local` is missing or
