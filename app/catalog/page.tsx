@@ -9,22 +9,47 @@ import {
 import type { DropShipProviderId } from "@/lib/dropship";
 import { formatPrice } from "@/lib/demo-data";
 
+type SortOption = "featured" | "price-asc" | "price-desc" | "newest";
+
+const CATEGORIES = Array.from(
+  new Set(EXAMPLE_PRODUCTS.map((d) => d.category)),
+).sort();
+
 export default function CatalogPage() {
   const [provider, setProvider] = useState<DropShipProviderId | "all">("all");
+  const [category, setCategory] = useState<string>("all");
+  const [sort, setSort] = useState<SortOption>("featured");
   const [query, setQuery] = useState("");
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return EXAMPLE_PRODUCTS.filter((d) => {
+    // Keep each product's position so "newest" means last added.
+    const withIndex = EXAMPLE_PRODUCTS.map((d, index) => ({ d, index }));
+    const matches = withIndex.filter(({ d }) => {
       const matchesProvider = provider === "all" || d.providerId === provider;
+      const matchesCategory = category === "all" || d.category === category;
       const matchesText =
         !q ||
         `${d.title} ${d.description} ${d.category}`
           .toLowerCase()
           .includes(q);
-      return matchesProvider && matchesText;
+      return matchesProvider && matchesCategory && matchesText;
     });
-  }, [provider, query]);
+    switch (sort) {
+      case "price-asc":
+        matches.sort((a, b) => a.d.examplePriceCents - b.d.examplePriceCents);
+        break;
+      case "price-desc":
+        matches.sort((a, b) => b.d.examplePriceCents - a.d.examplePriceCents);
+        break;
+      case "newest":
+        matches.sort((a, b) => b.index - a.index);
+        break;
+      default:
+        break;
+    }
+    return matches.map(({ d }) => d);
+  }, [provider, category, sort, query]);
 
   return (
     <section className="section white">
@@ -69,12 +94,39 @@ export default function CatalogPage() {
               </option>
             ))}
           </select>
+          <select
+            aria-label="Filter by category"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+          >
+            <option value="all">All categories</option>
+            {CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Sort catalog"
+            value={sort}
+            onChange={(e) => setSort(e.target.value as SortOption)}
+          >
+            <option value="featured">Featured</option>
+            <option value="price-asc">Price: low to high</option>
+            <option value="price-desc">Price: high to low</option>
+            <option value="newest">Newest</option>
+          </select>
         </div>
+
+        <p className="muted" style={{ fontSize: 13 }}>
+          Showing {filtered.length} of {EXAMPLE_PRODUCTS.length} example
+          products.
+        </p>
 
         {filtered.length === 0 ? (
           <p className="muted">
-            No example products match that search. Try a different term
-            or supplier.
+            No example products match that search. Try a different term,
+            category, or supplier.
           </p>
         ) : (
           <div className="grid">

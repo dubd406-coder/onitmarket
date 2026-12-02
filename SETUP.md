@@ -338,7 +338,11 @@ The foundation is built and live: a dropshipping catalog
 CJdropshipping, AliExpress Dropshipping, Zendrop, and Spocket.
 **No supplier is connected yet** — every product is a labeled
 example with an example supplier cost and example catalog price
-(illustrating the 15–30% margin target) and no checkout. Do not
+(illustrating the 15–30% margin target) and no checkout. The
+catalog now holds 40 example products across 12 categories, with
+search + supplier filter + category filter + sorting (featured,
+price low-to-high / high-to-low, newest), and the homepage has a
+"Shop the Catalog" section linking to it. Do not
 edit the example prices into "real" ones; live prices come from
 each supplier's API once it is connected, set from the live
 supplier cost plus ONIT's margin.

@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { getServerSupabase, isSupabaseConfigured } from "@/lib/supabase-server";
-import { DEMO_LISTINGS } from "@/lib/demo-data";
+import { DEMO_LISTINGS, formatPrice } from "@/lib/demo-data";
+import {
+  EXAMPLE_PRODUCTS,
+  getDropShipProvider,
+} from "@/lib/dropship";
 import type { Listing } from "@/lib/types";
 import ListingCard from "@/components/ListingCard";
 import WaitlistForm from "@/components/WaitlistForm";
@@ -118,6 +122,63 @@ export default async function Home() {
           <p style={{ marginTop: 20 }}>
             <Link className="btn dark" href="/browse">
               Browse all listings →
+            </Link>
+          </p>
+        </div>
+      </section>
+
+      {/* Shop the Catalog — dropshipping preview, one product per supplier */}
+      <section className="section" id="catalog">
+        <div className="wrap">
+          <div className="intro">
+            <div className="eyebrow">Dropshipping Catalog</div>
+            <h2>Shop the catalog — anything and everything.</h2>
+            <p className="muted">
+              Catalog goods shipped straight from our suppliers to your
+              door. ONIT holds no inventory and no warehouse — the
+              supplier ships it. Every product below is an example until
+              a supplier is connected.
+            </p>
+          </div>
+          <div className="grid">
+            {[
+              "example-cj-earbuds",
+              "example-aliexpress-lights",
+              "example-zendrop-mug",
+              "example-spocket-bottle",
+            ].map((id) => {
+              const product = EXAMPLE_PRODUCTS.find((p) => p.id === id);
+              if (!product) return null;
+              const p = getDropShipProvider(product.providerId);
+              return (
+                <article key={product.id} className="listing">
+                  <div className="art" aria-hidden>
+                    {product.emoji}
+                  </div>
+                  <div className="listing-body">
+                    <span className="pill">EXAMPLE PRODUCT</span>{" "}
+                    <span className="pill">{p.name}</span>
+                    <h3>{product.title}</h3>
+                    <p className="muted">{product.description}</p>
+                    <p className="muted" style={{ fontSize: 13 }}>
+                      {product.category} · supplied by {p.name}
+                    </p>
+                    <div className="listing-bottom">
+                      <span className="price">
+                        {formatPrice(product.examplePriceCents)}
+                      </span>
+                      <span className="muted" style={{ fontSize: 13 }}>
+                        Example price — not a live price
+                      </span>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          <p style={{ marginTop: 20 }}>
+            <Link className="btn dark" href="/catalog">
+              Browse the full catalog →
             </Link>
           </p>
         </div>
