@@ -29,6 +29,14 @@ onitmarket.com look: dark navy, lime green, Arial/Helvetica.
   mark completed. Trades surface on the Offers page and dashboard.
 - **Notifications** — in-app notifications (bell in the header) for
   auction wins.
+- **Partner Deals (Phase 5A, preview)** — a Partner Deals feed
+  (`/deals`) with a provider abstraction (`lib/partner-deals.ts`)
+  for Amazon, eBay, AliExpress, Temu, and TikTok Shop, plus an
+  affiliate disclosure (`/affiliate-disclosure`) and privacy policy
+  (`/privacy`), both linked in the footer. No partner is connected
+  yet: every deal is a clearly labeled example with an example
+  price and no outbound link. Affiliate applications are
+  Derrick's (business + tax info); see SETUP.md.
 - **Payments (Stripe Connect, Accounts v2)** — sellers onboard through Stripe
   Connect from the dashboard; buyers pay by card through Stripe
   Checkout (platform fee, default 6%, configurable with
@@ -82,7 +90,9 @@ components/           Header, Footer, ListingCard, ListingForm,
 lib/                  Supabase clients, types, demo data, auction rules
                       (lib/auction.ts) and auction finalization
                       (lib/auction-server.ts), Stripe helpers (lib/stripe.ts),
-                      payout rule + release (lib/payouts.ts)
+                      payout rule + release (lib/payouts.ts),
+                      Partner Deals providers + example deals
+                      (lib/partner-deals.ts)
 supabase/schema.sql   Full database schema + RLS policies + storage
 supabase/migrations/002_auctions_trades.sql
                       Phase 3: bids, trade proposals, notifications

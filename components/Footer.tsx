@@ -13,8 +13,13 @@ export default function Footer() {
         </div>
         <div>
           <Link href="/browse">Browse</Link> ·{" "}
+          <Link href="/deals">Partner Deals</Link> ·{" "}
           <Link href="/#trade">Trade</Link> ·{" "}
           <Link href="/#payments">Payments</Link>
+          <p>
+            <Link href="/affiliate-disclosure">Affiliate Disclosure</Link>{" "}
+            · <Link href="/privacy">Privacy</Link>
+          </p>
           <p>© {year} ONIT Market</p>
         </div>
       </div>

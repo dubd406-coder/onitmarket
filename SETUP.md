@@ -302,6 +302,35 @@ disappears once Supabase is connected. Try it end to end:
   `STRIPE_WEBHOOK_SECRET` to the live signing secret. Test one real
   (small) purchase end to end before announcing the launch.
 
+## 9. Partner Deals (Phase 5A) — affiliate applications (Derrick)
+
+The foundation is built and live: a Partner Deals feed (`/deals`),
+a provider abstraction (`lib/partner-deals.ts`), an affiliate
+disclosure (`/affiliate-disclosure`) and a privacy policy
+(`/privacy`), both linked in the footer. **No partner is connected
+yet** — every deal is a labeled example with an example price and no
+outbound link. Do not edit the example prices into "real" ones;
+live prices come from each partner's API once it is connected.
+
+What only Derrick can do — apply to each program with the business's
+own info and tax details (Gizmo can't apply in his name):
+
+- **Amazon Associates** (affiliate-program.amazon.com) — then
+  PA-API access needs 3 qualifying sales through Associates links
+  before live prices can be pulled.
+- **eBay Partner Network** (partnernetwork.ebay.com).
+- **AliExpress Portals** (portals.aliexpress.com).
+- **Temu Affiliate** (run through Impact).
+- **TikTok Shop Affiliate**.
+
+Rules that apply once a program is approved: prices must be pulled
+live via that partner's API (never hard-coded, never disguised as
+ONIT's own checkout — partner purchases happen on the partner's
+site), and no affiliate ID, tracking link, or API key goes into the
+code or a commit — credentials live in env vars only. Update
+`/affiliate-disclosure` the day the first program goes live (it
+currently says no affiliate links exist yet).
+
 ## Troubleshooting
 
 - **"Supabase isn't connected yet" banner:** `.env.local` is missing or

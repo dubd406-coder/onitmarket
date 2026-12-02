@@ -25,6 +25,7 @@ export default async function Header() {
         </Link>
         <nav className="navlinks">
           <Link href="/browse">Browse</Link>
+          <Link href="/deals">Partner Deals</Link>
           <Link href="/#trade">Barter &amp; Trade</Link>
           <Link href="/#auctions">Auctions</Link>
           <Link href="/#payments">Payments</Link>
