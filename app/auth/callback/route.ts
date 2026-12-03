@@ -18,18 +18,20 @@ export async function GET(request: Request) {
       if (!error && data.user) {
         // The DB trigger usually creates the profile; upsert as a backstop
         // (e.g. for Google sign-ins, where the username comes from email).
-        const username =
+        // The username is the only name ever shown on the site — never
+        // the real name from Google. Only the username goes in here.
+        const username = (
           (data.user.user_metadata?.username as string | undefined) ??
           data.user.email?.split("@")[0] ??
-          `user-${data.user.id.slice(0, 8)}`;
+          `user-${data.user.id.slice(0, 8)}`
+        )
+          .toLowerCase()
+          .replace(/[^a-z0-9_]/g, "_");
         await supabase.from("profiles").upsert(
           {
             id: data.user.id,
-            username: username.toLowerCase().replace(/[^a-z0-9_]/g, "_"),
-            display_name:
-              (data.user.user_metadata?.full_name as string | undefined) ??
-              (data.user.user_metadata?.name as string | undefined) ??
-              null,
+            username,
+            display_name: username,
             avatar_url:
               (data.user.user_metadata?.avatar_url as string | undefined) ??
               null,

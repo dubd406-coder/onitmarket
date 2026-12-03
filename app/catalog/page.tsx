@@ -67,7 +67,7 @@ export default function CatalogPage() {
         <div className="notice" style={{ marginBottom: 20 }}>
           <strong>Preview — example products only.</strong> No supplier
           is connected yet, so every product below is an example: the
-          prices and supplier costs are examples, not live prices, and
+          prices are examples, not live prices, and
           nothing here checks out. Once Derrick joins each supplier,
           real products with live prices will replace these examples.
         </div>
@@ -132,11 +132,6 @@ export default function CatalogPage() {
           <div className="grid">
             {filtered.map((product) => {
               const p = getDropShipProvider(product.providerId);
-              const marginPct = Math.round(
-                ((product.examplePriceCents - product.exampleCostCents) /
-                  product.exampleCostCents) *
-                  100,
-              );
               return (
                 <article key={product.id} className="listing">
                   <div className="art" aria-hidden>
@@ -153,11 +148,6 @@ export default function CatalogPage() {
                     <div className="listing-bottom">
                       <span className="price">
                         {formatPrice(product.examplePriceCents)}
-                      </span>
-                      <span className="muted" style={{ fontSize: 13 }}>
-                        Example supplier cost{" "}
-                        {formatPrice(product.exampleCostCents)} · example
-                        margin {marginPct}%
                       </span>
                     </div>
                     <p className="muted" style={{ fontSize: 13 }}>
@@ -188,9 +178,6 @@ export default function CatalogPage() {
                   {p.name} — {p.tagline}
                 </h3>
                 <p>{p.description}</p>
-                <p>
-                  <strong>Margin:</strong> {p.marginNote}
-                </p>
                 <p className="muted" style={{ fontSize: 13 }}>
                   {p.applicationNote}
                 </p>
@@ -213,8 +200,7 @@ export default function CatalogPage() {
             ))}
           </div>
           <p className="muted" style={{ marginTop: 20, fontSize: 13 }}>
-            Margin ranges are the plan&apos;s 15–30% target and vary by
-            product and supplier. Catalog goods ship from the supplier
+            Catalog goods ship from the supplier
             directly to the buyer — ONIT holds no inventory. Amazon
             and Temu are never dropship suppliers here: their retail
             sites prohibit retail dropshipping. They belong to Partner

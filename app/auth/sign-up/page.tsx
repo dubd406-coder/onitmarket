@@ -39,8 +39,9 @@ export default async function SignUpPage({
         <div className="card auth-card">
           <h2>Create your account</h2>
           <p className="muted">
-            Your username stays private — buyers and sellers only see what you
-            choose to show.
+            Pick a username — it&apos;s the only name anyone will ever see
+            on the site. Your real name and email stay private, so you can
+            buy or sell without anyone knowing it&apos;s you.
           </p>
           <form className="form" method="post" action="/api/auth/sign-up">
             <label>

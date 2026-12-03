@@ -36,7 +36,9 @@ export default function PrivacyPage() {
                 <strong>Account information</strong> — your email
                 address and the username you choose when you sign up.
                 If you sign in with Google, we receive the basic
-                profile information Google shares for sign-in.
+                profile information Google shares for sign-in. It is
+                used only to create your account and is never shown
+                to other users — only your username is ever public.
               </li>
               <li>
                 <strong>Listings and photos</strong> — the items,

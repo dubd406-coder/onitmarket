@@ -17,8 +17,6 @@
  *   purchases happen on the partner's site, under their terms.
  * - Amazon PA-API needs 3 qualifying sales through Associates
  *   links BEFORE API access is granted.
- * - Commission rates below are the best-case ranges from the plan
- *   and vary by category and volume — they are not a promise.
  */
 
 export type PartnerId = "amazon" | "temu" | "aliexpress" | "tiktok" | "ebay";
@@ -31,8 +29,6 @@ export interface PartnerProvider {
   name: string;
   tagline: string;
   description: string;
-  /** Best-case commission range from the plan — not a promise. */
-  commissionNote: string;
   status: PartnerStatus;
   /** Official program homepage, or null when the URL isn't confirmed. */
   programUrl: string | null;
@@ -47,7 +43,6 @@ export const PARTNER_PROVIDERS: PartnerProvider[] = [
     tagline: "Amazon Associates",
     description:
       "The world's biggest store — electronics, home goods, and just about everything else.",
-    commissionNote: "Typically 1–10% by category",
     status: "not-connected",
     programUrl: "https://affiliate-program.amazon.com/",
     applicationNote:
@@ -59,7 +54,6 @@ export const PARTNER_PROVIDERS: PartnerProvider[] = [
     tagline: "eBay Partner Network",
     description:
       "New and used finds, collectibles, and parts — a natural fit next to ONIT's own marketplace.",
-    commissionNote: "Typically 1–4%",
     status: "not-connected",
     programUrl: "https://partnernetwork.ebay.com/",
     applicationNote:
@@ -71,7 +65,6 @@ export const PARTNER_PROVIDERS: PartnerProvider[] = [
     tagline: "AliExpress Portals",
     description:
       "Direct-from-factory prices on gadgets, home goods, and accessories.",
-    commissionNote: "Typically 3–9%, up to 50%+ on select hot offers",
     status: "not-connected",
     programUrl: "https://portals.aliexpress.com/",
     applicationNote:
@@ -83,7 +76,6 @@ export const PARTNER_PROVIDERS: PartnerProvider[] = [
     tagline: "Temu Affiliate (via Impact)",
     description:
       "Deep-discount deals on everyday items, mostly for new shoppers.",
-    commissionNote: "Typically 10–30% on new-user orders + download bonuses",
     status: "not-connected",
     programUrl: null,
     applicationNote:
@@ -95,7 +87,6 @@ export const PARTNER_PROVIDERS: PartnerProvider[] = [
     tagline: "TikTok Shop Affiliate",
     description:
       "Trending products from creators and sellers, with commissions set by each seller.",
-    commissionNote: "Typically 5–20%+, set by individual sellers",
     status: "not-connected",
     programUrl: null,
     applicationNote:

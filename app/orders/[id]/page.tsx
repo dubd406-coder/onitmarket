@@ -293,7 +293,7 @@ export default async function OrderDetailPage({
                       ? ` on ${new Date(order.payout_released_at).toLocaleDateString()}`
                       : ""}
                     {" "}— funds on the way to your bank (standard payout,
-                    usually about 2 business days). The 6% platform fee was
+                    usually about 2 business days). The platform fee was
                     already taken; you receive{" "}
                     {formatPrice(order.seller_amount_cents, currency)}.
                   </p>
@@ -302,7 +302,7 @@ export default async function OrderDetailPage({
                   <p className="muted" style={{ fontSize: 13 }}>
                     Payout paid to your bank. You received{" "}
                     {formatPrice(order.seller_amount_cents, currency)} after
-                    the 6% platform fee.
+                    the platform fee.
                   </p>
                 )}
                 {payoutStatus === "failed" && (

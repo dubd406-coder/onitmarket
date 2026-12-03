@@ -41,8 +41,6 @@ export interface DropShipProvider {
   name: string;
   tagline: string;
   description: string;
-  /** Typical margin range from the plan — not a promise. */
-  marginNote: string;
   status: DropShipStatus;
   /** Official supplier homepage, or null when the URL isn't confirmed. */
   programUrl: string | null;
@@ -57,7 +55,6 @@ export const DROPSHIP_PROVIDERS: DropShipProvider[] = [
     tagline: "CJdropshipping",
     description:
       "Sourcing, warehousing, and worldwide fulfillment — the workhorse supplier for the catalog.",
-    marginNote: "Typically 15–30% markup on catalog goods",
     status: "not-connected",
     programUrl: "https://cjdropshipping.com/",
     applicationNote:
@@ -69,7 +66,6 @@ export const DROPSHIP_PROVIDERS: DropShipProvider[] = [
     tagline: "AliExpress Dropshipping API",
     description:
       "Direct-from-factory goods with a dropshipping API — the widest catalog of the four suppliers.",
-    marginNote: "Typically 15–30% markup on catalog goods",
     status: "not-connected",
     programUrl: null,
     applicationNote:
@@ -81,7 +77,6 @@ export const DROPSHIP_PROVIDERS: DropShipProvider[] = [
     tagline: "Zendrop",
     description:
       "US-based fulfillment with custom branding — faster shipping for US buyers.",
-    marginNote: "Typically 15–30% markup on catalog goods",
     status: "not-connected",
     programUrl: "https://www.zendrop.com/",
     applicationNote:
@@ -93,7 +88,6 @@ export const DROPSHIP_PROVIDERS: DropShipProvider[] = [
     tagline: "Spocket",
     description:
       "Vetted US and EU suppliers with fast shipping — quality-checked products for the catalog.",
-    marginNote: "Typically 15–30% markup on catalog goods",
     status: "not-connected",
     programUrl: "https://www.spocket.co/",
     applicationNote:

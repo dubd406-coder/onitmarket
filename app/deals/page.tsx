@@ -142,9 +142,6 @@ export default function DealsPage() {
                   {p.name} — {p.tagline}
                 </h3>
                 <p>{p.description}</p>
-                <p>
-                  <strong>Commission:</strong> {p.commissionNote}
-                </p>
                 <p className="muted" style={{ fontSize: 13 }}>
                   {p.applicationNote}
                 </p>
@@ -167,8 +164,7 @@ export default function DealsPage() {
             ))}
           </div>
           <p className="muted" style={{ marginTop: 20, fontSize: 13 }}>
-            Commission ranges are best-case estimates from each
-            program and vary by category and volume. Partner purchases
+            Partner purchases
             happen on the partner&apos;s own site, under their terms —
             never as an ONIT checkout. See the{" "}
             <Link

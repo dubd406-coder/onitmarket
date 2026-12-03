@@ -100,7 +100,7 @@ export default function AffiliateDisclosurePage() {
               purchases are completed on the partner&apos;s own
               website, under that store&apos;s terms, shipping, returns,
               and privacy policy — never as an ONIT Market checkout.
-              The 6% platform fee and the payout-on-shipment rule
+              The platform fee and the payout-on-shipment rule
               apply only to peer-to-peer sales between ONIT users, not
               to Partner Deals.
             </p>
