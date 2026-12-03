@@ -4,7 +4,7 @@
  * A seller pays a flat fee to boost one of their own listings to
  * the top of browse, search, and the homepage for a set number of
  * days. The fee is a platform payment (ONIT keeps the whole fee);
- * it is NOT a marketplace sale, so the 6% platform fee and the
+ * it is NOT a marketplace sale, so the platform fee and the
  * payout rule do not apply. A promotion only becomes active when
  * the Stripe Checkout session completes — the webhook sets
  * listings.promoted_until (see app/api/stripe/webhook/route.ts).

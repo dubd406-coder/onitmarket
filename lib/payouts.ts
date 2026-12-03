@@ -15,7 +15,7 @@ import { getServiceSupabase } from "@/lib/supabase-server";
  * - A NEW or UNVERIFIED seller's payout stays HELD until that first
  *   deal is completed (marked delivered, then completed) — that hold
  *   is the fraud protection. Completing the deal releases it.
- * - Either way the platform fee (PLATFORM_FEE_PERCENT, 6%) is taken
+ * - Either way the platform fee (PLATFORM_FEE_PERCENT) is taken
  *   as before; the seller receives the rest (seller_amount_cents).
  *
  * HOW IT WORKS (Stripe Connect)

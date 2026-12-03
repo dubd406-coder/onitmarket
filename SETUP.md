@@ -149,7 +149,7 @@ now, not after days or weeks on hold. So ONIT pays sellers on
 - **Trusted seller** — Stripe onboarding complete (verified) AND
   at least one completed deal. When they ship an order and add the
   carrier + tracking number, the payout is released right away.
-  The buyer pays the full amount; ONIT keeps the 6% platform fee
+  The buyer pays the full amount; ONIT keeps the configured platform fee
   and the seller's share goes to their bank (standard Stripe
   payout, usually about 2 business days).
 - **New / unverified seller** — the payout stays **held** until
@@ -386,7 +386,7 @@ How it works:
   (`POST /api/listings/[id]/promote`). Only the listing's owner can
   promote it, and only while the listing is active.
 - This is a **platform payment** — ONIT keeps the whole fee. It is
-  NOT a marketplace sale: no 6% platform fee, no seller payout, and
+  NOT a marketplace sale: no platform fee, no seller payout, and
   the seller needs no Stripe Connect account to buy one.
 - The promotion only becomes active when the webhook sees
   `checkout.session.completed` (metadata `type: "promotion"`) — it
