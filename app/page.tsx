@@ -124,6 +124,38 @@ export default async function Home() {
         </div>
       </div>
 
+      {/* Meet OnIt — the marketplace mascot */}
+      <section className="section" id="mascot">
+        <div className="wrap hero-grid">
+          <div>
+            <div className="eyebrow">Meet the mascot</div>
+            <h2>Hi, I&apos;m OnIt.</h2>
+            <p>
+              I&apos;m the Bigfoot of ONIT Market — here to help you buy,
+              sell, barter, trade, and bid. Lowest fees, fastest payouts,
+              and deals done your way.
+            </p>
+            <div className="actions">
+              <Link className="btn" href="/browse">
+                Start exploring ↓
+              </Link>
+            </div>
+          </div>
+          <div className="panel" style={{ padding: 12 }}>
+            <img
+              src="/images/onit-mascot.webp"
+              alt="OnIt, the ONIT Market mascot — a friendly Bigfoot superhero with a green cape"
+              style={{
+                width: "100%",
+                height: "auto",
+                display: "block",
+                borderRadius: 12,
+              }}
+            />
+          </div>
+        </div>
+      </section>
+
       {/* Browse */}
       <section className="section white" id="explore">
         <div className="wrap">
