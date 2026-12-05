@@ -25,6 +25,12 @@ export const DEMO_CATEGORIES: Category[] = [
   { id: "demo-cat-e-bikes", slug: "e-bikes", name: "E-Bikes", emoji: "⚡", description: "Electric bikes and e-scooters." },
   { id: "demo-cat-sports", slug: "sports", name: "Sports & Outdoors", emoji: "⚽", description: "Sports gear, fitness, and outdoor equipment." },
   { id: "demo-cat-computers", slug: "computers", name: "Computers", emoji: "💻", description: "Laptops, desktops, parts, and accessories." },
+  { id: "demo-cat-art", slug: "art", name: "Art", emoji: "🎨", description: "Paintings, prints, sculpture, and handmade art." },
+  { id: "demo-cat-coins-collectibles", slug: "coins-collectibles", name: "Coins & Collectibles", emoji: "🪙", description: "Coins, stamps, and other collectibles." },
+  { id: "demo-cat-trading-cards", slug: "trading-cards", name: "Trading Cards", emoji: "🃏", description: "Sports cards, trading card games, and collectible cards." },
+  { id: "demo-cat-sports-memorabilia", slug: "sports-memorabilia", name: "Sports Memorabilia", emoji: "🏆", description: "Signed gear, jerseys, and sports collectibles." },
+  { id: "demo-cat-comics-books", slug: "comics-books", name: "Comics & Books", emoji: "📚", description: "Comic books, graphic novels, and books." },
+  { id: "demo-cat-antiques-vintage", slug: "antiques-vintage", name: "Antiques & Vintage", emoji: "🏺", description: "Antiques, vintage finds, and retro items." },
 ];
 
 const DEMO_PROFILE = (id: string, username: string, displayName: string): Profile => ({

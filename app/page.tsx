@@ -259,6 +259,17 @@ export default async function Home() {
               Get ONit
             </Link>
           </div>
+          <div className="banner" style={{ marginTop: 16 }}>
+            <div>
+              <h2>Not sure what it&apos;s worth?</h2>
+              <p>
+                Get a free instant estimate before you buy or sell.
+              </p>
+            </div>
+            <Link className="btn dark" href="/appraise">
+              Get an estimate
+            </Link>
+          </div>
         </div>
       </section>
 

@@ -316,6 +316,14 @@ export default async function ListingDetailPage({
                   @{listing.seller?.username ?? "onit-seller"}
                 </strong>
               </p>
+              <p className="muted" style={{ marginTop: 8, fontSize: 13 }}>
+                Not sure it&apos;s fairly priced?{" "}
+                <Link
+                  href={`/appraise?title=${encodeURIComponent(listing.title)}${listing.category ? `&category=${encodeURIComponent(listing.category.slug)}` : ""}`}
+                >
+                  Get an estimate
+                </Link>
+              </p>
               {isOwner && (
                 <p style={{ marginTop: 12 }}>
                   <Link className="btn ghost small" href={`/listings/${listing.id}/edit`}>
