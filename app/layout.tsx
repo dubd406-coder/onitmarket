@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import SetupNotice from "@/components/SetupNotice";
+import MascotChat from "@/components/MascotChat";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -29,6 +30,7 @@ export default function RootLayout({
         <Header />
         <main>{children}</main>
         <Footer />
+        <MascotChat />
       </body>
     </html>
   );
