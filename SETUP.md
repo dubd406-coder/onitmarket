@@ -452,6 +452,37 @@ Supabase SQL Editor (it adds `paid` and `stripe_session_id` to the
 `appraisals` table). Until it runs, the Pay button says so plainly
 instead of failing with a database error.
 
+## 13. AI features (OpenAI)
+
+One AI brain powers three features: the AI appraisal on /appraise,
+the "Write my description with AI" button on the listing form, and
+(email replies later). The app uses OpenAI's API (model gpt-4o-mini
+by default — cheap; set `OPENAI_MODEL=gpt-4o` for better vision
+accuracy on photo appraisals).
+
+What it costs: pennies per call — a few cents at most for an
+appraisal or a description. The $5 detailed-appraisal fee covers it
+many times over.
+
+How to switch it on:
+
+1. Create an account at platform.openai.com and add a payment
+   method (pay-as-you-go). Set a monthly spend limit in your OpenAI
+   account so a runaway can't surprise you.
+2. Create an API key (Dashboard → API keys) and copy it.
+3. Add `OPENAI_API_KEY` to Vercel → your project → Settings →
+   Environment Variables (Production, Preview, Development) and
+   redeploy. Locally, put it in `.env.local` and restart the dev
+   server.
+4. Never commit a real key, and never paste one in chat — it goes in
+   env vars only.
+
+Without a key the app keeps working: /appraise shows the free
+instant estimate guide, the "Get an AI appraisal" button shows a
+short note that AI appraisals switch on once the key is added, and
+the listing form's AI button shows the same kind of note. Nothing
+errors.
+
 ## Troubleshooting
 
 - **"Supabase isn't connected yet" banner:** `.env.local` is missing or

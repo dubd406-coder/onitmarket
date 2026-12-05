@@ -8,10 +8,10 @@
  * labels it an estimate and a guide only, never a guarantee.
  *
  * A real item-specific appraisal (one that reads the title,
- * description, and photos and checks comparable sales) needs an LLM
- * provider: set an OpenAI or Anthropic API key in env and replace
- * estimateValue() with a call to that provider, keeping this guide
- * as the fallback when the provider is unavailable.
+ * description, and photos and checks comparable sales) lives in
+ * lib/ai.ts (POST /api/appraisals/ai-estimate) — it sharpens this
+ * guide with the model's market knowledge. This guide stays as the
+ * fallback when no AI key is set.
  */
 
 export type Condition = "new" | "like-new" | "good" | "fair" | "for-parts";

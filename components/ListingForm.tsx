@@ -56,6 +56,45 @@ export default function ListingForm({
   const [files, setFiles] = useState<FileList | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [aiDescState, setAiDescState] = useState<
+    "idle" | "loading" | "unavailable" | "error"
+  >("idle");
+  const [aiDescError, setAiDescError] = useState("");
+
+  async function onAiDescription() {
+    if (!values.title.trim()) {
+      setAiDescError("Add a title first — the AI writes from that.");
+      setAiDescState("error");
+      return;
+    }
+    setAiDescState("loading");
+    setAiDescError("");
+    const selectedCategory = categories.find(
+      (c) => c.id === values.category_id
+    );
+    const res = await fetch("/api/listings/ai-description", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: values.title.trim(),
+        category: selectedCategory?.name ?? "",
+        condition: values.condition.trim(),
+        keywords: values.description.trim() || undefined,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.available && typeof data.description === "string") {
+      set("description", data.description);
+      setAiDescState("idle");
+    } else if (res.ok && data.available === false) {
+      setAiDescState("unavailable");
+    } else {
+      setAiDescError(
+        data.error ?? "The AI description didn't come back. Please try again."
+      );
+      setAiDescState("error");
+    }
+  }
 
   function set<K extends keyof ListingFormValues>(key: K, value: ListingFormValues[K]) {
     setValues((v) => ({ ...v, [key]: value }));
@@ -198,6 +237,36 @@ export default function ListingForm({
           placeholder="What is it, what condition is it in, what's included?"
         />
       </label>
+      <div
+        style={{
+          display: "flex",
+          gap: 8,
+          alignItems: "center",
+          flexWrap: "wrap",
+        }}
+      >
+        <button
+          className="btn ghost"
+          type="button"
+          onClick={onAiDescription}
+          disabled={aiDescState === "loading"}
+        >
+          {aiDescState === "loading"
+            ? "Writing…"
+            : "Write my description with AI"}
+        </button>
+        {aiDescState === "unavailable" && (
+          <span className="muted" style={{ fontSize: 13 }}>
+            AI descriptions aren&apos;t switched on yet — the key hasn&apos;t
+            been added.
+          </span>
+        )}
+        {aiDescState === "error" && aiDescError && (
+          <span className="form-error" style={{ fontSize: 13 }}>
+            {aiDescError}
+          </span>
+        )}
+      </div>
 
       <label>
         Deal type

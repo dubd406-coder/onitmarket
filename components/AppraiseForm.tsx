@@ -45,6 +45,17 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
   );
   const [payState, setPayState] = useState<"idle" | "paying" | "error">("idle");
   const [payError, setPayError] = useState("");
+  const [aiState, setAiState] = useState<
+    "idle" | "loading" | "done" | "unavailable" | "error"
+  >("idle");
+  const [aiResult, setAiResult] = useState<{
+    lowCents: number;
+    highCents: number;
+    confidence: string;
+    reasoning: string;
+    checks: string[];
+  } | null>(null);
+  const [aiError, setAiError] = useState("");
 
   function onEstimate(e: React.FormEvent) {
     e.preventDefault();
@@ -52,6 +63,9 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
     setEstimate(estimateValue(category, condition));
     setRequestState("idle");
     setRequestError("");
+    setAiState("idle");
+    setAiResult(null);
+    setAiError("");
   }
 
   function askingPriceCents(): number | null {
@@ -99,6 +113,39 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
     } else {
       setPayError(data.error ?? "Something went wrong. Please try again.");
       setPayState("error");
+    }
+  }
+
+  async function onAiAppraisal() {
+    setAiState("loading");
+    setAiError("");
+    const res = await fetch("/api/appraisals/ai-estimate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: title.trim(),
+        category,
+        condition,
+        description: description.trim(),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.available) {
+      setAiResult({
+        lowCents: data.lowCents,
+        highCents: data.highCents,
+        confidence: data.confidence ?? "low",
+        reasoning: data.reasoning ?? "",
+        checks: Array.isArray(data.checks) ? data.checks : [],
+      });
+      setAiState("done");
+    } else if (res.ok && data.available === false) {
+      setAiState("unavailable");
+    } else {
+      setAiError(
+        data.error ?? "The AI appraisal didn't come back. Please try again."
+      );
+      setAiState("error");
     }
   }
 
@@ -225,6 +272,88 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
               </li>
             ))}
           </ul>
+
+          <div
+            style={{
+              borderTop: "1px solid var(--border)",
+              marginTop: 20,
+              paddingTop: 16,
+            }}
+          >
+            <h3 style={{ marginTop: 0 }}>AI appraisal</h3>
+            <p className="muted" style={{ fontSize: 14 }}>
+              The guide above uses typical prices for the category. The AI
+              reads your title and description and gives a sharper range
+              for this exact item.
+            </p>
+            {aiState === "idle" && (
+              <button
+                className="btn ghost"
+                type="button"
+                onClick={onAiAppraisal}
+              >
+                Get an AI appraisal
+              </button>
+            )}
+            {aiState === "loading" && (
+              <p className="muted">Asking the AI…</p>
+            )}
+            {aiState === "unavailable" && (
+              <p className="muted">
+                AI appraisals switch on once the key is added — the instant
+                estimate above is the free guide for now.
+              </p>
+            )}
+            {aiState === "error" && (
+              <>
+                <p className="form-error">{aiError}</p>
+                <button
+                  className="btn ghost"
+                  type="button"
+                  onClick={onAiAppraisal}
+                >
+                  Try again
+                </button>
+              </>
+            )}
+            {aiState === "done" && aiResult && (
+              <div>
+                <div style={{ fontSize: 22, fontWeight: 900 }}>
+                  {formatPrice(aiResult.lowCents)} –{" "}
+                  {formatPrice(aiResult.highCents)}
+                </div>
+                <p className="muted" style={{ fontSize: 13, marginTop: 4 }}>
+                  AI estimate — confidence: {aiResult.confidence}. A guide,
+                  not a guarantee.
+                </p>
+                {aiResult.reasoning && (
+                  <p style={{ marginTop: 8 }}>{aiResult.reasoning}</p>
+                )}
+                {aiResult.checks.length > 0 && (
+                  <>
+                    <h4 style={{ marginTop: 12 }}>
+                      Check these before you trust the price
+                    </h4>
+                    <ul
+                      style={{
+                        margin: "8px 0 0",
+                        paddingLeft: 20,
+                        display: "grid",
+                        gap: 6,
+                      }}
+                    >
+                      {aiResult.checks.map((c) => (
+                        <li key={c} style={{ fontSize: 14 }}>
+                          {c}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 20 }}>
             <Link className="btn dark" href="/listings/new">
               List it on ONIT
