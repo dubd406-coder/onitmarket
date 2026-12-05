@@ -104,6 +104,24 @@ export default async function Home() {
         </div>
       </section>
 
+      {/* Photo marquee — the marketplace in motion */}
+      <div className="marquee" aria-hidden>
+        <div className="marquee-track">
+          {[
+            "/images/hero-market.webp",
+            "/images/trade-swap.webp",
+            "/images/trade-work.webp",
+            "/images/trade-skills.webp",
+            "/images/hero-market.webp",
+            "/images/trade-swap.webp",
+            "/images/trade-work.webp",
+            "/images/trade-skills.webp",
+          ].map((src, i) => (
+            <img key={i} src={src} alt="" />
+          ))}
+        </div>
+      </div>
+
       {/* Browse */}
       <section className="section white" id="explore">
         <div className="wrap">
@@ -199,21 +217,27 @@ export default async function Home() {
           </div>
           <div className="trade-grid">
             <div className="trade-card">
-              <div className="icon">📦</div>
-              <h3>Item for Item</h3>
+              <div className="trade-art" aria-hidden>
+                <img src="/images/trade-swap.webp" alt="" />
+                <span className="trade-name">Item for Item</span>
+              </div>
               <p>Swap something you have for something you need.</p>
             </div>
             <div className="trade-card">
-              <div className="icon">🧱</div>
-              <h3>Item for Work</h3>
+              <div className="trade-art" aria-hidden>
+                <img src="/images/trade-work.webp" alt="" />
+                <span className="trade-name">Item for Work</span>
+              </div>
               <p>Offer an item in exchange for labor or a service.</p>
             </div>
             <div className="trade-card">
-              <div className="icon">🧑‍🔧</div>
-              <h3>Work for Work</h3>
+              <div className="trade-art" aria-hidden>
+                <img src="/images/trade-skills.webp" alt="" />
+                <span className="trade-name">Work for Work</span>
+              </div>
               <p>Exchange skills, time, repairs, or services.</p>
             </div>
-            <div className="trade-card">
+            <div className="trade-card cash">
               <div className="icon">💵</div>
               <h3>Item for Cash</h3>
               <p>Sell at a set price or invite offers.</p>
