@@ -112,10 +112,12 @@ export default async function Home() {
             "/images/trade-swap.webp",
             "/images/trade-work.webp",
             "/images/trade-skills.webp",
+            "/images/cash-items.webp",
             "/images/hero-market.webp",
             "/images/trade-swap.webp",
             "/images/trade-work.webp",
             "/images/trade-skills.webp",
+            "/images/cash-items.webp",
           ].map((src, i) => (
             <img key={i} src={src} alt="" />
           ))}
@@ -237,9 +239,11 @@ export default async function Home() {
               </div>
               <p>Exchange skills, time, repairs, or services.</p>
             </div>
-            <div className="trade-card cash">
-              <div className="icon">💵</div>
-              <h3>Item for Cash</h3>
+            <div className="trade-card">
+              <div className="trade-art" aria-hidden>
+                <img src="/images/cash-items.webp" alt="" />
+                <span className="trade-name">Item for Cash</span>
+              </div>
               <p>Sell at a set price or invite offers.</p>
             </div>
           </div>

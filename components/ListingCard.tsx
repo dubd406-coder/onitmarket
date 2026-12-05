@@ -1,10 +1,11 @@
 import Link from "next/link";
 import type { Listing } from "@/lib/types";
 import { isPromoted } from "@/lib/promotions";
-import { DEMO_ART, priceLabel, typePill } from "@/lib/demo-data";
+import { DEMO_ART, DEMO_PHOTOS, priceLabel, typePill } from "@/lib/demo-data";
 
 export default function ListingCard({ listing }: { listing: Listing }) {
   const photo = listing.photos?.[0];
+  const demoPhoto = DEMO_PHOTOS[listing.id];
   const art = DEMO_ART[listing.id] ?? "📦";
   const action =
     listing.listing_type === "sale"
@@ -22,6 +23,9 @@ export default function ListingCard({ listing }: { listing: Listing }) {
           {photo ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={photo.url} alt={listing.title} />
+          ) : demoPhoto ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={demoPhoto} alt={listing.title} />
           ) : (
             art
           )}

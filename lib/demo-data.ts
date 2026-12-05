@@ -311,6 +311,17 @@ export const DEMO_ART: Record<string, string> = {
   "demo-7": "📷",
 };
 
+/** Photos for demo listings, so every listing card shows a real image. */
+export const DEMO_PHOTOS: Record<string, string> = {
+  "demo-1": "/images/demo-tools.webp",
+  "demo-2": "/images/trade-work.webp",
+  "demo-3": "/images/demo-firewood.webp",
+  "demo-4": "/images/trade-skills.webp",
+  "demo-5": "/images/trade-swap.webp",
+  "demo-6": "/images/demo-skills.webp",
+  "demo-7": "/images/hero-market.webp",
+};
+
 export function formatPrice(cents: number | null, currency = "USD"): string {
   if (cents === null || cents === undefined) return "";
   return new Intl.NumberFormat("en-US", {
