@@ -15,11 +15,17 @@ export const dynamic = "force-dynamic";
  * Events handled:
  *   checkout.session.completed        → order paid, listing sold
  *                                     (or promotion activated, when
- *                                     metadata.type is "promotion")
+ *                                     metadata.type is "promotion";
+ *                                     or appraisal marked paid, when
+ *                                     metadata.type is "appraisal")
  *   checkout.session.async_payment_failed → order cancelled
- *                                     (or pending promotion removed)
+ *                                     (or pending promotion removed;
+ *                                     an appraisal session just stays
+ *                                     unpaid and payable)
  *   checkout.session.expired          → order cancelled
- *                                     (or pending promotion removed)
+ *                                     (or pending promotion removed;
+ *                                     an appraisal session just stays
+ *                                     unpaid and payable)
  * Anything else is logged and ignored (200, no crash).
  *
  * Configure the endpoint in Stripe (Dashboard → Developers →
@@ -74,6 +80,14 @@ export async function POST(request: Request) {
     // metadata.type is "promotion" (order sessions don't set type).
     if (session.metadata?.type === "promotion") {
       await activatePromotion(session, service);
+      return NextResponse.json({ received: true });
+    }
+
+    // Detailed-appraisal payment: mark the appraisal paid ONLY on
+    // a completed session — never on an unpaid one. The session's
+    // metadata.type is "appraisal".
+    if (session.metadata?.type === "appraisal") {
+      await markAppraisalPaid(session, service);
       return NextResponse.json({ received: true });
     }
 
@@ -190,6 +204,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ received: true });
     }
 
+    // A failed/expired appraisal session never marks the appraisal
+    // paid — the request stays unpaid and payable, so just return.
+    if (session.metadata?.type === "appraisal") {
+      return NextResponse.json({ received: true });
+    }
+
     const orderId = session.metadata?.order_id;
     if (orderId) {
       // Only cancel orders still waiting for payment.
@@ -302,4 +322,55 @@ async function activatePromotion(
     .from("listings")
     .update({ promoted_until: endsAt.toISOString() })
     .eq("id", listing.id);
+}
+
+/**
+ * Mark a detailed appraisal paid. Called only from
+ * checkout.session.completed, so an appraisal can never be marked
+ * paid on an unpaid session.
+ *
+ * - Finds the appraisal by metadata, falling back to the session id.
+ * - Idempotent: an appraisal already marked paid is left alone
+ *   (e.g. a duplicate delivery). The update is conditional on
+ *   paid = false for the same reason.
+ */
+async function markAppraisalPaid(
+  session: Stripe.Checkout.Session,
+  service: NonNullable<ReturnType<typeof getServiceSupabase>>
+): Promise<void> {
+  type WebhookAppraisal = { id: string; paid: boolean };
+  const appraisalId = session.metadata?.appraisal_id;
+  let appraisal: WebhookAppraisal | null = null;
+  if (appraisalId) {
+    const { data } = await service
+      .from("appraisals")
+      .select("id, paid")
+      .eq("id", appraisalId)
+      .single();
+    appraisal = (data as unknown as WebhookAppraisal | null) ?? null;
+  }
+  if (!appraisal) {
+    const { data } = await service
+      .from("appraisals")
+      .select("id, paid")
+      .eq("stripe_session_id", session.id)
+      .single();
+    appraisal = (data as unknown as WebhookAppraisal | null) ?? null;
+  }
+  if (!appraisal) {
+    console.error(
+      "[stripe webhook] checkout.session.completed (appraisal) with no matching appraisal:",
+      session.id
+    );
+    return;
+  }
+
+  // Already handled (e.g. a duplicate delivery) — stay idempotent.
+  if (appraisal.paid) return;
+
+  await service
+    .from("appraisals")
+    .update({ paid: true, stripe_session_id: session.id })
+    .eq("id", appraisal.id)
+    .eq("paid", false);
 }

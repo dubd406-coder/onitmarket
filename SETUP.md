@@ -418,6 +418,40 @@ level, because sellers pay for visibility rather than eyeballs.
 AdSense/AdMob accounts are Derrick's (business info) when the time
 comes.
 
+## 12. Paid detailed appraisals
+
+Built: the instant estimate on /appraise is always free. A detailed
+appraisal costs **$5 per request** (env `APPRAISAL_PRICE_CENTS`,
+default 500). Sellers pay before they list; buyers pay when they
+want a detailed check on something they are thinking of buying.
+
+How it works:
+
+- The user gets the instant estimate, then **Request a detailed
+  appraisal — $5** (signed in only) saves the request via
+  `POST /api/appraisals`, and **Pay $5** starts Stripe Checkout
+  (`POST /api/appraisals/[id]/pay`). Only the requester can pay.
+- This is a **platform payment** — ONIT keeps the whole fee. It is
+  NOT a marketplace sale: no platform fee, no seller payout.
+- The appraisal is only marked paid when the webhook sees
+  `checkout.session.completed` (metadata `type: "appraisal"`) — it
+  sets `appraisals.paid` and records the session id. A failed or
+  expired session never marks anything paid, and the request stays
+  payable. No new webhook event is needed.
+- A buyer appraisal from a listing page is tied to that listing
+  (`?listing=<id>` → `listing_id`), so the future ONIT Money
+  refund can match it.
+- **Free when buying with ONIT Money:** the buyer pays the $5 up
+  front and it is refunded when they check out with ONIT Money.
+  The wallet isn't built yet, so no refund is issued today — there
+  is a clearly-marked TODO hook in `app/checkout/success/page.tsx`
+  for the refund. The policy is stated on /appraise.
+
+Database: run `supabase/migrations/009_appraisals_paid.sql` in the
+Supabase SQL Editor (it adds `paid` and `stripe_session_id` to the
+`appraisals` table). Until it runs, the Pay button says so plainly
+instead of failing with a database error.
+
 ## Troubleshooting
 
 - **"Supabase isn't connected yet" banner:** `.env.local` is missing or

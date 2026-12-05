@@ -319,7 +319,7 @@ export default async function ListingDetailPage({
               <p className="muted" style={{ marginTop: 8, fontSize: 13 }}>
                 Not sure it&apos;s fairly priced?{" "}
                 <Link
-                  href={`/appraise?title=${encodeURIComponent(listing.title)}${listing.category ? `&category=${encodeURIComponent(listing.category.slug)}` : ""}`}
+                  href={`/appraise?title=${encodeURIComponent(listing.title)}${listing.category ? `&category=${encodeURIComponent(listing.category.slug)}` : ""}&listing=${listing.id}`}
                 >
                   Get an estimate
                 </Link>

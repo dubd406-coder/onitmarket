@@ -22,6 +22,9 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
   const prefillTitle = searchParams.get("title") ?? "";
   const prefillCategory = searchParams.get("category") ?? "";
   const prefillCondition = (searchParams.get("condition") ?? "") as Condition;
+  const prefillListing = searchParams.get("listing") ?? "";
+  const returnPayment = searchParams.get("payment");
+  const returnAppraisalId = searchParams.get("appraisal") ?? "";
 
   const [title, setTitle] = useState(prefillTitle);
   const [category, setCategory] = useState(
@@ -37,6 +40,11 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
   const [estimate, setEstimate] = useState<Estimate | null>(null);
   const [requestState, setRequestState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [requestError, setRequestError] = useState("");
+  const [savedAppraisalId, setSavedAppraisalId] = useState<string | null>(
+    returnPayment === "cancelled" && returnAppraisalId ? returnAppraisalId : null
+  );
+  const [payState, setPayState] = useState<"idle" | "paying" | "error">("idle");
+  const [payError, setPayError] = useState("");
 
   function onEstimate(e: React.FormEvent) {
     e.preventDefault();
@@ -66,14 +74,31 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
         condition,
         description: description.trim(),
         askingPriceCents: askingPriceCents(),
+        listingId: prefillListing || null,
       }),
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
+      setSavedAppraisalId(data.id ?? null);
       setRequestState("saved");
     } else {
-      const data = await res.json().catch(() => ({}));
       setRequestError(data.error ?? "Something went wrong. Please try again.");
       setRequestState("error");
+    }
+  }
+
+  async function onPay(appraisalId: string) {
+    setPayState("paying");
+    setPayError("");
+    const res = await fetch(`/api/appraisals/${appraisalId}/pay`, {
+      method: "POST",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.url) {
+      window.location.href = data.url as string;
+    } else {
+      setPayError(data.error ?? "Something went wrong. Please try again.");
+      setPayState("error");
     }
   }
 
@@ -89,6 +114,39 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
+      {returnPayment === "success" && (
+        <div className="card">
+          <p className="form-ok" style={{ marginTop: 0 }}>
+            Payment received — your detailed appraisal request is submitted
+            and awaiting review. We will get back to you.
+          </p>
+        </div>
+      )}
+      {returnPayment === "cancelled" && (
+        <div className="card">
+          <p style={{ marginTop: 0 }}>
+            Payment cancelled — your request is saved. You can pay the $5
+            any time.
+          </p>
+          {returnAppraisalId && (
+            <button
+              className="btn dark"
+              type="button"
+              onClick={() => onPay(returnAppraisalId)}
+              disabled={payState === "paying"}
+            >
+              {payState === "paying"
+                ? "Starting checkout…"
+                : "Pay $5 for your detailed appraisal"}
+            </button>
+          )}
+          {payState === "error" && payError && (
+            <p className="form-error" style={{ marginTop: 12 }}>
+              {payError}
+            </p>
+          )}
+        </div>
+      )}
       <form className="form" onSubmit={onEstimate}>
         <label>
           What is it?
@@ -179,21 +237,40 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
                 disabled={requestState === "saving" || requestState === "saved"}
               >
                 {requestState === "saved"
-                  ? "Detailed appraisal requested ✓"
+                  ? "Request saved ✓"
                   : requestState === "saving"
                     ? "Saving…"
-                    : "Request a detailed appraisal"}
+                    : "Request a detailed appraisal — $5"}
               </button>
             ) : (
               <Link className="btn ghost" href="/auth/sign-in">
-                Sign in to request a detailed appraisal
+                Sign in to request a detailed appraisal ($5)
               </Link>
             )}
           </div>
           {requestState === "saved" && (
             <p className="form-ok" style={{ marginTop: 12 }}>
-              Request saved. We will review it and get back to you.
+              Request saved. Pay $5 to send it for review.
             </p>
+          )}
+          {requestState === "saved" && savedAppraisalId && (
+            <div style={{ marginTop: 16 }}>
+              <button
+                className="btn dark"
+                type="button"
+                onClick={() => onPay(savedAppraisalId)}
+                disabled={payState === "paying"}
+              >
+                {payState === "paying"
+                  ? "Starting checkout…"
+                  : "Pay $5 for your detailed appraisal"}
+              </button>
+              {payState === "error" && payError && (
+                <p className="form-error" style={{ marginTop: 12 }}>
+                  {payError}
+                </p>
+              )}
+            </div>
           )}
           {requestState === "error" && requestError && (
             <p className="form-error" style={{ marginTop: 12 }}>{requestError}</p>
