@@ -21,7 +21,7 @@ export default async function Header() {
     <header>
       <div className="wrap nav">
         <Link className="brand" href="/">
-          ONIT<span>MARKET</span>
+          ONIT<span>MARKET</span><span className="tm">™</span>
         </Link>
         <nav className="navlinks">
           <Link href="/browse">Browse</Link>

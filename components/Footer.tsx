@@ -7,7 +7,7 @@ export default function Footer() {
       <div className="wrap foot">
         <div>
           <Link className="brand" href="/">
-            ONIT<span>MARKET</span>
+            ONIT<span>MARKET</span><span className="tm">™</span>
           </Link>
           <p>Buy · Sell · Barter · Trade · Work · Auctions</p>
         </div>

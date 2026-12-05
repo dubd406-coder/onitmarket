@@ -49,6 +49,7 @@ header {
 }
 .brand { font-size: 24px; font-weight: 900; letter-spacing: -1px; }
 .brand span { color: var(--green-dark); }
+.brand .tm { font-size: 0.55em; font-weight: 600; vertical-align: super; letter-spacing: 0; color: inherit; }
 .navlinks { display: flex; gap: 18px; font-size: 14px; font-weight: bold; align-items: center; }
 .navlinks a:hover { color: var(--green-dark); }
 .nav-actions { display: flex; gap: 10px; align-items: center; }
