@@ -21,14 +21,20 @@ import Stripe from "stripe";
  * THE platform fee, in percent of the order total.
  * Set PLATFORM_FEE_PERCENT in .env.local (or Vercel env vars).
  * There is no default in the code — the value must be configured.
+ *
+ * Read lazily, and only on the server: if this module is ever imported
+ * by a client component, reading process.env at module scope would
+ * throw on every page load in the browser (that exact bug broke
+ * OnIt Express in Dec 2026 — see its lib/stripe.ts). The fee value
+ * stays server-only; the client never sees it.
  */
-export const PLATFORM_FEE_PERCENT: number = (() => {
+export function getPlatformFeePercent(): number {
   const raw = Number(process.env.PLATFORM_FEE_PERCENT);
   if (Number.isFinite(raw) && raw >= 0 && raw <= 100) return raw;
   throw new Error(
     "PLATFORM_FEE_PERCENT is not set. Set it in .env.local or in the Vercel env vars.",
   );
-})();
+}
 
 export function isStripeConfigured(): boolean {
   return Boolean(process.env.STRIPE_SECRET_KEY);
@@ -47,5 +53,5 @@ export function getStripe(): Stripe | null {
 
 /** Platform fee for an order total, in integer cents (rounded). */
 export function platformFeeCents(amountCents: number): number {
-  return Math.round((amountCents * PLATFORM_FEE_PERCENT) / 100);
+  return Math.round((amountCents * getPlatformFeePercent()) / 100);
 }
