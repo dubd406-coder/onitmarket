@@ -141,7 +141,7 @@ export default function MascotIntro() {
           <div className="mascot-intro-idle">
             <img
               className="mascot-intro-img"
-              src="/images/onit-mascot.webp?v=2"
+              src="/images/onit-mascot.webp?v=3"
               alt="OnIt, the ONIT Market mascot"
             />
             <div

@@ -103,14 +103,14 @@ export default function MascotChat() {
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        <img src="/images/onit-mascot.webp?v=2" alt="" aria-hidden />
+        <img src="/images/onit-mascot.webp?v=3" alt="" aria-hidden />
         {open ? <span className="mascot-fab-close">×</span> : null}
       </button>
 
       {open ? (
         <div className="mascot-panel" role="dialog" aria-label="Chat with OnIt">
           <div className="mascot-head">
-            <img src="/images/onit-mascot.webp?v=2" alt="OnIt, the ONIT Market mascot" />
+            <img src="/images/onit-mascot.webp?v=3" alt="OnIt, the ONIT Market mascot" />
             <div>
               <strong>OnIt</strong>
               <small>Your marketplace mascot</small>
