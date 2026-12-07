@@ -391,3 +391,128 @@ footer p { color: #9ca3af; font-size: 13px; }
   padding: 11px;
 }
 .mascot-input .btn { padding: 10px 14px; }
+
+/* --- OnIt mascot intro overlay (first visit per session) --- */
+.mascot-intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 14, 25, 0.82);
+  padding: 20px;
+}
+.mascot-intro-close {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  background: transparent;
+  border: 0;
+  color: white;
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  padding: 6px 10px;
+}
+.mascot-intro-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 560px;
+  width: 100%;
+  text-align: center;
+}
+.mascot-intro-beam {
+  position: absolute;
+  left: 50%;
+  top: -18vh;
+  width: 130px;
+  height: 62vh;
+  transform: translateX(-50%);
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(163, 230, 53, 0.30) 35%,
+    rgba(163, 230, 53, 0.10) 75%,
+    transparent
+  );
+  filter: blur(10px);
+  pointer-events: none;
+  animation: mascot-intro-beam-in 1.2s ease-out 0.7s both;
+}
+.mascot-intro-aura {
+  position: absolute;
+  top: -30px;
+  left: 50%;
+  width: 380px;
+  height: 380px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(163, 230, 53, 0.45),
+    rgba(163, 230, 53, 0.16) 45%,
+    transparent 68%
+  );
+  filter: blur(4px);
+  pointer-events: none;
+  animation: mascot-intro-glow 2.6s ease-in-out 0.9s infinite;
+}
+.mascot-intro-img {
+  position: relative;
+  width: min(300px, 64vw);
+  height: auto;
+  display: block;
+  animation: mascot-intro-fly 1s cubic-bezier(0.22, 0.9, 0.3, 1.15) both;
+}
+.mascot-intro-text {
+  margin-top: 18px;
+  animation: mascot-intro-fadeup 0.6s ease-out 0.95s both;
+}
+.mascot-intro-title {
+  color: white;
+  font-size: clamp(28px, 6vw, 40px);
+  margin: 0 0 10px;
+  letter-spacing: -1px;
+}
+.mascot-intro-body {
+  color: #d1d5db;
+  font-size: 16px;
+  margin: 0 auto;
+  max-width: 480px;
+}
+.mascot-intro-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+.mascot-intro-skip { border-color: #9ca3af; }
+@keyframes mascot-intro-fly {
+  0% { transform: translate(52vw, 52vh) scale(0.45) rotate(10deg); opacity: 0; }
+  60% { opacity: 1; }
+  75% { transform: translate(0, 0) scale(1.05) rotate(-1.5deg); opacity: 1; }
+  100% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
+}
+@keyframes mascot-intro-glow {
+  0%, 100% { opacity: 0.55; transform: translateX(-50%) scale(0.96); }
+  50% { opacity: 1; transform: translateX(-50%) scale(1.05); }
+}
+@keyframes mascot-intro-beam-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes mascot-intro-fadeup {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot-intro-img,
+  .mascot-intro-text,
+  .mascot-intro-beam { animation: none; }
+  .mascot-intro-aura { animation: none; opacity: 0.8; }
+}

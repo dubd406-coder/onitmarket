@@ -3,6 +3,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import SetupNotice from "@/components/SetupNotice";
 import MascotChat from "@/components/MascotChat";
+import MascotIntro from "@/components/MascotIntro";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -31,6 +32,7 @@ export default function RootLayout({
         <main>{children}</main>
         <Footer />
         <MascotChat />
+        <MascotIntro />
       </body>
     </html>
   );
