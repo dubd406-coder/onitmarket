@@ -482,7 +482,8 @@ footer p { color: #9ca3af; font-size: 13px; }
   );
   filter: blur(6px);
   pointer-events: none;
-  animation: mascot-intro-glow 2.6s ease-in-out 0.9s infinite;
+  /* Strong rhythmic pulse: brightens and swells on a ~1.8s beat. */
+  animation: mascot-intro-glow 1.8s ease-in-out 0.9s infinite;
 }
 /* Bright core glow right behind the mascot (the light source). */
 .mascot-intro-aura-core {
@@ -502,7 +503,8 @@ footer p { color: #9ca3af; font-size: 13px; }
   );
   filter: blur(8px);
   pointer-events: none;
-  animation: mascot-intro-core 2.6s ease-in-out 0.9s infinite;
+  /* Pulses with the aura, peaking a touch earlier for a layered shimmer. */
+  animation: mascot-intro-core 1.8s ease-in-out 0.9s infinite;
 }
 /* Figure wrapper: carries the fly-in entrance. */
 .mascot-intro-figure {
@@ -523,15 +525,15 @@ footer p { color: #9ca3af; font-size: 13px; }
   display: block;
 }
 /* Talking lips overlay, positioned over the smile in the image.
-   A thin slit, not a big open mouth: only ~2.2% of the figure tall
-   (~7px on a 300px figure), so even fully parted it reads as lips
-   parting slightly while talking — never a gaping oval. */
+   A thin slit that visibly opens and closes as he talks: ~3% of the
+   figure tall (~9px on a 300px figure), parting wider on each word
+   and relaxing between words — lips talking, never a gaping oval. */
 .mascot-intro-mouth {
   position: absolute;
-  left: 54.9%;
-  top: 33.1%;
+  left: 54.5%;
+  top: 29.5%;
   width: 13%;
-  height: 2.2%;
+  height: 3%;
   transform-origin: center;
   /* Flat lens/lip shape following the smile line, wider than tall. */
   border-radius: 50% / 58% 58% 42% 42%;
@@ -539,8 +541,9 @@ footer p { color: #9ca3af; font-size: 13px; }
   filter: blur(1px);
   pointer-events: none;
   opacity: 0.85;
-  /* Smooth, slightly springy easing so the lips flow like speech. */
-  transition: transform 0.13s cubic-bezier(0.34, 1.35, 0.5, 1);
+  /* Fast transition (shorter than the ~80ms per word) so each word's
+     open and close actually lands instead of smearing together. */
+  transition: transform 0.05s cubic-bezier(0.34, 1.35, 0.5, 1);
 }
 .mascot-intro-text {
   margin-top: 18px;
@@ -580,12 +583,12 @@ footer p { color: #9ca3af; font-size: 13px; }
   75% { transform: translateY(-6px) scale(1.015) rotate(-0.4deg); }
 }
 @keyframes mascot-intro-glow {
-  0%, 100% { opacity: 0.6; transform: translate(-50%, -50%) scale(0.96); }
-  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+  0%, 100% { opacity: 0.45; transform: translate(-50%, -50%) scale(0.90); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); }
 }
 @keyframes mascot-intro-core {
-  0%, 100% { opacity: 0.7; transform: translate(-50%, -50%) scale(0.97); }
-  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }
+  0%, 100% { opacity: 0.55; transform: translate(-50%, -50%) scale(0.92); }
+  45% { opacity: 1; transform: translate(-50%, -50%) scale(1.10); }
 }
 @keyframes mascot-intro-rays-in {
   from { opacity: 0; }

@@ -143,7 +143,7 @@ export default async function Home() {
           </div>
           <div className="panel" style={{ padding: 12 }}>
             <img
-              src="/images/onit-mascot.webp?v=3"
+              src="/images/onit-mascot.webp?v=4"
               alt="OnIt, the ONIT Market mascot — a friendly Bigfoot superhero with a green cape"
               style={{
                 width: "100%",

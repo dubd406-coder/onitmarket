@@ -141,18 +141,19 @@ export default function MascotIntro() {
           <div className="mascot-intro-idle">
             <img
               className="mascot-intro-img"
-              src="/images/onit-mascot.webp?v=3"
+              src="/images/onit-mascot.webp?v=4"
               alt="OnIt, the ONIT Market mascot"
             />
             <div
               className="mascot-intro-mouth"
               aria-hidden
               style={{
-                // Subtle lip parting: the slit stays thin (scaleY 0.45–0.81
-                // of a ~7px-tall element, so only ~3–6px tall), widens a
-                // touch as it parts, and drops at most 1px — lips talking,
-                // never a big mouth flapping open.
-                transform: `translate(-50%, calc(-50% + ${(mouth * 1).toFixed(1)}px)) scale(${(1 + mouth * 0.04).toFixed(3)}, ${(0.45 + mouth * 0.6).toFixed(3)})`,
+                // Lip parting that reads as talking: the slit opens from
+                // ~4px (lips nearly together) to ~13px (clearly parted)
+                // on each word, widens a touch, and drops up to 2px —
+                // lips opening and closing with the words, never a big
+                // mouth flapping open.
+                transform: `translate(-50%, calc(-50% + ${(mouth * 2).toFixed(1)}px)) scale(${(1 + mouth * 0.1).toFixed(3)}, ${(0.45 + mouth * 1.75).toFixed(3)})`,
               }}
             />
           </div>
