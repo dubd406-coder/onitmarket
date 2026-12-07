@@ -15,18 +15,21 @@ const hash01 = (n: number) => {
   const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
   return x - Math.floor(x);
 };
-// Varied openness per word so the mouth moves like speech, not a metronome:
-// some words open wide, some barely, longer words open a touch wider.
+// Varied lip parting per word so the lips move like speech, not a metronome:
+// most words barely part the lips, a few a touch more, longer words a
+// touch wider. Values stay small — real lips part subtly, they never gape.
 const openFor = (i: number) => {
   const w = WORDS[i] ?? "";
   const len = Math.min(w.length, 7) / 7;
-  return Math.min(1, Math.max(0.3, 0.3 + 0.55 * hash01(i) + 0.15 * len));
+  return Math.min(0.6, Math.max(0.12, 0.12 + 0.38 * hash01(i) + 0.1 * len));
 };
 
 export default function MascotIntro() {
   const [show, setShow] = useState(false);
   const [typed, setTyped] = useState(0);
-  // Mouth openness 0 (closed) to 1 (wide open), driven word by word.
+  // Lip parting 0 (lips together) to ~0.6 (a slight part), driven word by
+  // word. Small on purpose: real lips talking part subtly, they do not
+  // flap wide open for every word.
   const [mouth, setMouth] = useState(0);
 
   useEffect(() => {
@@ -56,10 +59,10 @@ export default function MascotIntro() {
     return () => window.removeEventListener("keydown", onKey);
   }, [show, dismiss]);
 
-  // Typewriter: reveal the greeting word by word; the mouth opens for each
-  // word (varied amount) and eases nearly closed between words, like real
-  // talking. Under reduced motion, show the full text at once with no
-  // mouth animation.
+  // Typewriter: reveal the greeting word by word; the lips part slightly
+  // for each word (varied amount) and relax nearly closed between words,
+  // like real talking. Under reduced motion, show the full text at once
+  // with no lip animation.
   useEffect(() => {
     if (!show) return;
     if (
@@ -88,15 +91,15 @@ export default function MascotIntro() {
         setMouth(openFor(count - 1));
         clearDip();
         if (count >= WORDS.length) {
-          // Last word: linger open a beat, then ease the mouth closed.
+          // Last word: linger a beat, then let the lips settle closed.
           dip = setTimeout(() => {
             if (!stopped) setMouth(0);
           }, 240);
           return;
         }
-        // Ease nearly closed between words; the next word opens it again.
+        // Relax nearly closed between words; the next word parts them again.
         dip = setTimeout(() => {
-          if (!stopped) setMouth(0.12);
+          if (!stopped) setMouth(0.05);
         }, 50);
         next = setTimeout(step, WORD_MS);
       };
@@ -145,7 +148,11 @@ export default function MascotIntro() {
               className="mascot-intro-mouth"
               aria-hidden
               style={{
-                transform: `translate(-50%, calc(-50% + ${(mouth * 2).toFixed(1)}px)) scale(${(0.95 + mouth * 0.07).toFixed(3)}, ${(0.14 + mouth * 0.86).toFixed(3)})`,
+                // Subtle lip parting: the slit stays thin (scaleY 0.45–0.81
+                // of a ~7px-tall element, so only ~3–6px tall), widens a
+                // touch as it parts, and drops at most 1px — lips talking,
+                // never a big mouth flapping open.
+                transform: `translate(-50%, calc(-50% + ${(mouth * 1).toFixed(1)}px)) scale(${(1 + mouth * 0.04).toFixed(3)}, ${(0.45 + mouth * 0.6).toFixed(3)})`,
               }}
             />
           </div>

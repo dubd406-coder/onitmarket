@@ -522,21 +522,24 @@ footer p { color: #9ca3af; font-size: 13px; }
   height: auto;
   display: block;
 }
-/* Talking mouth overlay, positioned over the smile in the image. */
+/* Talking lips overlay, positioned over the smile in the image.
+   A thin slit, not a big open mouth: only ~2.2% of the figure tall
+   (~7px on a 300px figure), so even fully parted it reads as lips
+   parting slightly while talking — never a gaping oval. */
 .mascot-intro-mouth {
   position: absolute;
   left: 59.8%;
   top: 33.5%;
   width: 13%;
-  height: 6.5%;
+  height: 2.2%;
   transform-origin: center;
-  /* Soft almond/oval mouth shape, wider than tall, following the smile. */
-  border-radius: 46% 54% 54% 46% / 62% 62% 58% 58%;
-  background: radial-gradient(ellipse at center, #571b16 0%, #2a0f0d 75%);
+  /* Flat lens/lip shape following the smile line, wider than tall. */
+  border-radius: 50% / 58% 58% 42% 42%;
+  background: radial-gradient(ellipse at center, #5d241d 0%, #33120e 78%);
   filter: blur(1px);
   pointer-events: none;
-  opacity: 0.9;
-  /* Smooth, slightly springy easing so the mouth flows like speech. */
+  opacity: 0.85;
+  /* Smooth, slightly springy easing so the lips flow like speech. */
   transition: transform 0.13s cubic-bezier(0.34, 1.35, 0.5, 1);
 }
 .mascot-intro-text {
