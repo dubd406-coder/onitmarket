@@ -525,20 +525,19 @@ footer p { color: #9ca3af; font-size: 13px; }
 /* Talking mouth overlay, positioned over the smile in the image. */
 .mascot-intro-mouth {
   position: absolute;
-  left: 53%;
-  top: 35.3%;
+  left: 59.8%;
+  top: 33.5%;
   width: 13%;
   height: 6.5%;
-  transform: translate(-50%, -50%) scaleY(0.14);
   transform-origin: center;
-  border-radius: 50%;
+  /* Soft almond/oval mouth shape, wider than tall, following the smile. */
+  border-radius: 46% 54% 54% 46% / 62% 62% 58% 58%;
   background: radial-gradient(ellipse at center, #571b16 0%, #2a0f0d 75%);
   filter: blur(1px);
   pointer-events: none;
   opacity: 0.9;
-}
-.mascot-intro-mouth.is-talking {
-  animation: mascot-intro-talk 0.34s ease-in-out infinite;
+  /* Smooth, slightly springy easing so the mouth flows like speech. */
+  transition: transform 0.13s cubic-bezier(0.34, 1.35, 0.5, 1);
 }
 .mascot-intro-text {
   margin-top: 18px;
@@ -596,13 +595,6 @@ footer p { color: #9ca3af; font-size: 13px; }
 @keyframes mascot-intro-beam-in {
   from { opacity: 0; }
   to { opacity: 1; }
-}
-@keyframes mascot-intro-talk {
-  0% { transform: translate(-50%, -50%) scaleY(0.22); }
-  30% { transform: translate(-50%, -50%) scaleY(1); }
-  55% { transform: translate(-50%, -50%) scaleY(0.35); }
-  80% { transform: translate(-50%, -50%) scaleY(0.9); }
-  100% { transform: translate(-50%, -50%) scaleY(0.22); }
 }
 @keyframes mascot-intro-fadeup {
   from { opacity: 0; transform: translateY(14px); }

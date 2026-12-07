@@ -10,10 +10,24 @@ const WORDS = BODY_TEXT.split(" ");
 const TYPE_START_MS = 1100;
 const WORD_MS = 80;
 
+// Deterministic pseudo-random 0..1 so the mouth varies the same way each visit.
+const hash01 = (n: number) => {
+  const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+  return x - Math.floor(x);
+};
+// Varied openness per word so the mouth moves like speech, not a metronome:
+// some words open wide, some barely, longer words open a touch wider.
+const openFor = (i: number) => {
+  const w = WORDS[i] ?? "";
+  const len = Math.min(w.length, 7) / 7;
+  return Math.min(1, Math.max(0.3, 0.3 + 0.55 * hash01(i) + 0.15 * len));
+};
+
 export default function MascotIntro() {
   const [show, setShow] = useState(false);
   const [typed, setTyped] = useState(0);
-  const [talking, setTalking] = useState(false);
+  // Mouth openness 0 (closed) to 1 (wide open), driven word by word.
+  const [mouth, setMouth] = useState(0);
 
   useEffect(() => {
     try {
@@ -42,9 +56,10 @@ export default function MascotIntro() {
     return () => window.removeEventListener("keydown", onKey);
   }, [show, dismiss]);
 
-  // Typewriter: reveal the greeting word by word; the mouth talks while
-  // the words are appearing. Under reduced motion, show the full text
-  // at once with no talking animation.
+  // Typewriter: reveal the greeting word by word; the mouth opens for each
+  // word (varied amount) and eases nearly closed between words, like real
+  // talking. Under reduced motion, show the full text at once with no
+  // mouth animation.
   useEffect(() => {
     if (!show) return;
     if (
@@ -52,21 +67,37 @@ export default function MascotIntro() {
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       setTyped(WORDS.length);
+      setMouth(0);
       return;
     }
     let count = 0;
     let stopped = false;
     let next: ReturnType<typeof setTimeout> | undefined;
+    let dip: ReturnType<typeof setTimeout> | undefined;
+    const clearDip = () => {
+      if (dip) {
+        clearTimeout(dip);
+        dip = undefined;
+      }
+    };
     const start = setTimeout(() => {
-      setTalking(true);
       const step = () => {
         if (stopped) return;
         count += 1;
         setTyped(count);
+        setMouth(openFor(count - 1));
+        clearDip();
         if (count >= WORDS.length) {
-          setTalking(false);
+          // Last word: linger open a beat, then ease the mouth closed.
+          dip = setTimeout(() => {
+            if (!stopped) setMouth(0);
+          }, 240);
           return;
         }
+        // Ease nearly closed between words; the next word opens it again.
+        dip = setTimeout(() => {
+          if (!stopped) setMouth(0.12);
+        }, 50);
         next = setTimeout(step, WORD_MS);
       };
       next = setTimeout(step, WORD_MS);
@@ -75,6 +106,7 @@ export default function MascotIntro() {
       stopped = true;
       clearTimeout(start);
       if (next) clearTimeout(next);
+      clearDip();
     };
   }, [show]);
 
@@ -110,8 +142,11 @@ export default function MascotIntro() {
               alt="OnIt, the ONIT Market mascot"
             />
             <div
-              className={`mascot-intro-mouth${talking ? " is-talking" : ""}`}
+              className="mascot-intro-mouth"
               aria-hidden
+              style={{
+                transform: `translate(-50%, calc(-50% + ${(mouth * 2).toFixed(1)}px)) scale(${(0.95 + mouth * 0.07).toFixed(3)}, ${(0.14 + mouth * 0.86).toFixed(3)})`,
+              }}
             />
           </div>
         </div>
