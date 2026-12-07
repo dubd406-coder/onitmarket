@@ -402,6 +402,7 @@ footer p { color: #9ca3af; font-size: 13px; }
   justify-content: center;
   background: rgba(8, 14, 25, 0.82);
   padding: 20px;
+  overflow: hidden;
 }
 .mascot-intro-close {
   position: absolute;
@@ -425,48 +426,119 @@ footer p { color: #9ca3af; font-size: 13px; }
   width: 100%;
   text-align: center;
 }
+/* Vertical light beam from above, behind the mascot — strong and light-like. */
 .mascot-intro-beam {
   position: absolute;
   left: 50%;
-  top: -18vh;
-  width: 130px;
-  height: 62vh;
+  top: -22vh;
+  width: 220px;
+  height: 72vh;
   transform: translateX(-50%);
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    rgba(163, 230, 53, 0.30) 35%,
-    rgba(163, 230, 53, 0.10) 75%,
-    transparent
-  );
+  background:
+    linear-gradient(to right, transparent 0%, rgba(236, 252, 203, 0.55) 50%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, rgba(163, 230, 53, 0.50) 30%, rgba(163, 230, 53, 0.20) 70%, transparent 100%);
   filter: blur(10px);
   pointer-events: none;
   animation: mascot-intro-beam-in 1.2s ease-out 0.7s both;
 }
+/* Rotating light rays emanating from behind the mascot. */
+.mascot-intro-rays {
+  position: absolute;
+  left: 50%;
+  top: min(150px, 32vw);
+  width: min(760px, 190vw);
+  height: min(760px, 190vw);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(163, 230, 53, 0.30) 0deg 4deg,
+    transparent 4deg 15deg
+  );
+  -webkit-mask-image: radial-gradient(circle, #000 0%, #000 32%, transparent 66%);
+  mask-image: radial-gradient(circle, #000 0%, #000 32%, transparent 66%);
+  filter: blur(2px);
+  pointer-events: none;
+  opacity: 0;
+  animation:
+    mascot-intro-rays-in 1s ease-out 0.8s both,
+    mascot-intro-rays-spin 40s linear 1.9s infinite;
+}
+/* Layered glowing aura behind the mascot (outer halo). */
 .mascot-intro-aura {
   position: absolute;
-  top: -30px;
+  top: min(150px, 32vw);
   left: 50%;
-  width: 380px;
-  height: 380px;
-  transform: translateX(-50%);
+  width: min(520px, 130vw);
+  height: min(520px, 130vw);
+  transform: translate(-50%, -50%);
   border-radius: 50%;
   background: radial-gradient(
     circle,
-    rgba(163, 230, 53, 0.45),
-    rgba(163, 230, 53, 0.16) 45%,
-    transparent 68%
+    rgba(163, 230, 53, 0.60),
+    rgba(163, 230, 53, 0.28) 42%,
+    rgba(163, 230, 53, 0.08) 62%,
+    transparent 72%
   );
-  filter: blur(4px);
+  filter: blur(6px);
   pointer-events: none;
   animation: mascot-intro-glow 2.6s ease-in-out 0.9s infinite;
 }
-.mascot-intro-img {
+/* Bright core glow right behind the mascot (the light source). */
+.mascot-intro-aura-core {
+  position: absolute;
+  top: min(150px, 32vw);
+  left: 50%;
+  width: min(300px, 76vw);
+  height: min(300px, 76vw);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(236, 252, 203, 0.85),
+    rgba(163, 230, 53, 0.55) 45%,
+    rgba(163, 230, 53, 0.12) 70%,
+    transparent 78%
+  );
+  filter: blur(8px);
+  pointer-events: none;
+  animation: mascot-intro-core 2.6s ease-in-out 0.9s infinite;
+}
+/* Figure wrapper: carries the fly-in entrance. */
+.mascot-intro-figure {
   position: relative;
   width: min(300px, 64vw);
+  animation: mascot-intro-fly 1s cubic-bezier(0.22, 0.9, 0.3, 1.15) both;
+}
+/* Idle motion: gentle bob + breathing + sway, so he feels alive. */
+.mascot-intro-idle {
+  position: relative;
+  width: 100%;
+  animation: mascot-intro-idle 4.2s ease-in-out 1.1s infinite;
+}
+.mascot-intro-img {
+  position: relative;
+  width: 100%;
   height: auto;
   display: block;
-  animation: mascot-intro-fly 1s cubic-bezier(0.22, 0.9, 0.3, 1.15) both;
+}
+/* Talking mouth overlay, positioned over the smile in the image. */
+.mascot-intro-mouth {
+  position: absolute;
+  left: 53%;
+  top: 35.3%;
+  width: 13%;
+  height: 6.5%;
+  transform: translate(-50%, -50%) scaleY(0.14);
+  transform-origin: center;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, #571b16 0%, #2a0f0d 75%);
+  filter: blur(1px);
+  pointer-events: none;
+  opacity: 0.9;
+}
+.mascot-intro-mouth.is-talking {
+  animation: mascot-intro-talk 0.34s ease-in-out infinite;
 }
 .mascot-intro-text {
   margin-top: 18px;
@@ -484,6 +556,7 @@ footer p { color: #9ca3af; font-size: 13px; }
   margin: 0 auto;
   max-width: 480px;
 }
+.mascot-intro-word.is-hidden { visibility: hidden; }
 .mascot-intro-actions {
   display: flex;
   gap: 12px;
@@ -498,21 +571,50 @@ footer p { color: #9ca3af; font-size: 13px; }
   75% { transform: translate(0, 0) scale(1.05) rotate(-1.5deg); opacity: 1; }
   100% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
 }
+@keyframes mascot-intro-idle {
+  0%, 100% { transform: translateY(0) scale(1) rotate(0deg); }
+  25% { transform: translateY(-9px) scale(1.02) rotate(-0.9deg); }
+  50% { transform: translateY(0) scale(1.03) rotate(0.7deg); }
+  75% { transform: translateY(-6px) scale(1.015) rotate(-0.4deg); }
+}
 @keyframes mascot-intro-glow {
-  0%, 100% { opacity: 0.55; transform: translateX(-50%) scale(0.96); }
-  50% { opacity: 1; transform: translateX(-50%) scale(1.05); }
+  0%, 100% { opacity: 0.6; transform: translate(-50%, -50%) scale(0.96); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+}
+@keyframes mascot-intro-core {
+  0%, 100% { opacity: 0.7; transform: translate(-50%, -50%) scale(0.97); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }
+}
+@keyframes mascot-intro-rays-in {
+  from { opacity: 0; }
+  to { opacity: 0.9; }
+}
+@keyframes mascot-intro-rays-spin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
 }
 @keyframes mascot-intro-beam-in {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+@keyframes mascot-intro-talk {
+  0% { transform: translate(-50%, -50%) scaleY(0.22); }
+  30% { transform: translate(-50%, -50%) scaleY(1); }
+  55% { transform: translate(-50%, -50%) scaleY(0.35); }
+  80% { transform: translate(-50%, -50%) scaleY(0.9); }
+  100% { transform: translate(-50%, -50%) scaleY(0.22); }
 }
 @keyframes mascot-intro-fadeup {
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mascot-intro-img,
+  .mascot-intro-figure,
+  .mascot-intro-idle,
   .mascot-intro-text,
-  .mascot-intro-beam { animation: none; }
-  .mascot-intro-aura { animation: none; opacity: 0.8; }
+  .mascot-intro-beam,
+  .mascot-intro-rays { animation: none; }
+  .mascot-intro-aura,
+  .mascot-intro-aura-core { animation: none; opacity: 0.8; }
+  .mascot-intro-mouth { opacity: 0; }
 }
