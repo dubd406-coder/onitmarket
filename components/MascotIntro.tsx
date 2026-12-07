@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 const SEEN_KEY = "onit-intro-seen";
 
 const BODY_TEXT =
-  "I’m the Bigfoot of ONIT Market — the all-in-one marketplace to buy, sell, barter, trade, and bid on just about anything. Lowest fees, fastest payouts, deals done your way.";
+  "This is ONIT Market — a one-stop spot where you're in charge. Buy, sell, barter, trade, and bid on just about anything, your way.";
 const WORDS = BODY_TEXT.split(" ");
 const TYPE_START_MS = 1100;
 const WORD_MS = 80;
@@ -138,7 +138,7 @@ export default function MascotIntro() {
           <div className="mascot-intro-idle">
             <img
               className="mascot-intro-img"
-              src="/images/onit-mascot.webp"
+              src="/images/onit-mascot.webp?v=2"
               alt="OnIt, the ONIT Market mascot"
             />
             <div
@@ -151,7 +151,7 @@ export default function MascotIntro() {
           </div>
         </div>
         <div className="mascot-intro-text">
-          <h2 className="mascot-intro-title">Hi, I&rsquo;m OnIt!</h2>
+          <h2 className="mascot-intro-title">Hi there, I&rsquo;m OnIt!</h2>
           <p className="mascot-intro-body">
             {WORDS.map((w, i) => (
               <span
