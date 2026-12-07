@@ -281,6 +281,17 @@ footer p { color: #9ca3af; font-size: 13px; }
   overflow: hidden;
 }
 .mascot-fab img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Flying mascot image (FLIP) between the chat button and the panel header:
+   fixed at the measured "from" rect, transform animates to the "to" rect. */
+.mascot-fly-img {
+  position: fixed;
+  z-index: 70;
+  border-radius: 50%;
+  object-fit: cover;
+  pointer-events: none;
+  transition: transform 0.65s cubic-bezier(0.22, 0.9, 0.3, 1.05), opacity 0.65s ease;
+  will-change: transform, opacity;
+}
 .mascot-fab-close {
   position: absolute;
   inset: 0;
@@ -397,17 +408,23 @@ footer p { color: #9ca3af; font-size: 13px; }
   position: fixed;
   inset: 0;
   z-index: 60;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   background: rgba(8, 14, 25, 0.82);
-  padding: 20px;
   overflow: hidden;
+  transition: background 0.8s ease;
+}
+/* As he flies down to the chat button, the backdrop lifts so the button
+   is visible behind him as he lands in it. */
+.mascot-intro-overlay.is-exiting {
+  background: rgba(8, 14, 25, 0);
+}
+.mascot-intro-overlay.is-exiting .mascot-intro-close {
+  opacity: 0;
 }
 .mascot-intro-close {
   position: absolute;
   top: 14px;
   right: 18px;
+  z-index: 3;
   background: transparent;
   border: 0;
   color: white;
@@ -416,36 +433,30 @@ footer p { color: #9ca3af; font-size: 13px; }
   line-height: 1;
   cursor: pointer;
   padding: 6px 10px;
+  transition: opacity 0.3s ease;
 }
-.mascot-intro-stage {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  max-width: 560px;
-  width: 100%;
-  text-align: center;
-}
-/* Vertical light beam from above, behind the mascot — strong and light-like. */
+/* Vertical light beam from above, behind the mascot — appears when he lands. */
 .mascot-intro-beam {
-  position: absolute;
+  position: fixed;
   left: 50%;
-  top: -22vh;
+  top: 0;
   width: 220px;
-  height: 72vh;
+  height: 100vh;
   transform: translateX(-50%);
   background:
     linear-gradient(to right, transparent 0%, rgba(236, 252, 203, 0.55) 50%, transparent 100%),
     linear-gradient(to bottom, transparent 0%, rgba(163, 230, 53, 0.50) 30%, rgba(163, 230, 53, 0.20) 70%, transparent 100%);
   filter: blur(10px);
   pointer-events: none;
-  animation: mascot-intro-beam-in 1.2s ease-out 0.7s both;
+  opacity: 0;
+  transition: opacity 0.6s ease;
 }
+.mascot-intro-overlay.is-talking .mascot-intro-beam { opacity: 1; }
 /* Rotating light rays emanating from behind the mascot. */
 .mascot-intro-rays {
-  position: absolute;
+  position: fixed;
   left: 50%;
-  top: min(150px, 32vw);
+  top: calc(50vh - 120px);
   width: min(760px, 190vw);
   height: min(760px, 190vw);
   transform: translate(-50%, -50%);
@@ -460,14 +471,27 @@ footer p { color: #9ca3af; font-size: 13px; }
   filter: blur(2px);
   pointer-events: none;
   opacity: 0;
-  animation:
-    mascot-intro-rays-in 1s ease-out 0.8s both,
-    mascot-intro-rays-spin 40s linear 1.9s infinite;
 }
-/* Layered glowing aura behind the mascot (outer halo). */
+.mascot-intro-overlay.is-talking .mascot-intro-rays {
+  animation:
+    mascot-intro-rays-in 0.8s ease-out both,
+    mascot-intro-rays-spin 40s linear 0.8s infinite;
+}
+/* Flight wrapper: fixed, driven by rAF (enter -> circle -> land -> talk -> exit). */
+.mascot-intro-flight {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: min(300px, 64vw);
+  z-index: 2;
+  opacity: 0;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+/* Layered glowing aura behind the mascot (outer halo). Travels with him. */
 .mascot-intro-aura {
   position: absolute;
-  top: min(150px, 32vw);
+  top: 50%;
   left: 50%;
   width: min(520px, 130vw);
   height: min(520px, 130vw);
@@ -483,12 +507,12 @@ footer p { color: #9ca3af; font-size: 13px; }
   filter: blur(6px);
   pointer-events: none;
   /* Strong rhythmic pulse: brightens and swells on a ~1.8s beat. */
-  animation: mascot-intro-glow 1.8s ease-in-out 0.9s infinite;
+  animation: mascot-intro-glow 1.8s ease-in-out infinite;
 }
 /* Bright core glow right behind the mascot (the light source). */
 .mascot-intro-aura-core {
   position: absolute;
-  top: min(150px, 32vw);
+  top: 50%;
   left: 50%;
   width: min(300px, 76vw);
   height: min(300px, 76vw);
@@ -504,19 +528,37 @@ footer p { color: #9ca3af; font-size: 13px; }
   filter: blur(8px);
   pointer-events: none;
   /* Pulses with the aura, peaking a touch earlier for a layered shimmer. */
-  animation: mascot-intro-core 1.8s ease-in-out 0.9s infinite;
+  animation: mascot-intro-core 1.8s ease-in-out infinite;
 }
-/* Figure wrapper: carries the fly-in entrance. */
-.mascot-intro-figure {
-  position: relative;
-  width: min(300px, 64vw);
-  animation: mascot-intro-fly 1s cubic-bezier(0.22, 0.9, 0.3, 1.15) both;
+/* Landing "boom" ring: expands and fades once, right as he lands. */
+.mascot-intro-boom {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 130%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(163, 230, 53, 0.55) 0%, rgba(163, 230, 53, 0.18) 45%, transparent 68%);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.5);
+}
+.mascot-intro-flight.is-talking .mascot-intro-boom {
+  animation: mascot-intro-boom 0.7s ease-out both;
 }
 /* Idle motion: gentle bob + breathing + sway, so he feels alive. */
 .mascot-intro-idle {
   position: relative;
   width: 100%;
-  animation: mascot-intro-idle 4.2s ease-in-out 1.1s infinite;
+}
+.mascot-intro-flight.is-circling .mascot-intro-idle,
+.mascot-intro-flight.is-talking .mascot-intro-idle,
+.mascot-intro-flight.is-exiting .mascot-intro-idle {
+  animation: mascot-intro-idle 4.2s ease-in-out infinite;
+}
+/* Landing squash: stretch while dropping, squash on impact, settle. */
+.mascot-intro-flight.is-landing .mascot-intro-idle {
+  animation: mascot-intro-land-squash 0.55s ease-out both;
 }
 .mascot-intro-img {
   position: relative;
@@ -524,30 +566,35 @@ footer p { color: #9ca3af; font-size: 13px; }
   height: auto;
   display: block;
 }
-/* Talking lips overlay, positioned over the smile in the image.
-   A thin slit that visibly opens and closes as he talks: ~3% of the
-   figure tall (~9px on a 300px figure), parting wider on each word
-   and relaxing between words — lips talking, never a gaping oval. */
+/* Talking mouth: an SVG tracing the mascot's actual smile (see
+   MascotIntro.tsx for the measured coordinates). A dark lens following
+   the smile curve that drops the jaw when he talks; closed it is a thin
+   lip line, never a grin. */
 .mascot-intro-mouth {
   position: absolute;
-  left: 54.5%;
-  top: 29.5%;
-  width: 13%;
-  height: 3%;
-  transform-origin: center;
-  /* Flat lens/lip shape following the smile line, wider than tall. */
-  border-radius: 50% / 58% 58% 42% 42%;
-  background: radial-gradient(ellipse at center, #5d241d 0%, #33120e 78%);
-  filter: blur(1px);
+  left: 41.5%;
+  top: 27.6%;
+  width: 25%;
+  height: 5.5%;
+  overflow: visible;
   pointer-events: none;
-  opacity: 0.85;
-  /* Fast transition (shorter than the ~80ms per word) so each word's
-     open and close actually lands instead of smearing together. */
-  transition: transform 0.05s cubic-bezier(0.34, 1.35, 0.5, 1);
 }
 .mascot-intro-text {
-  margin-top: 18px;
-  animation: mascot-intro-fadeup 0.6s ease-out 0.95s both;
+  position: fixed;
+  left: 50%;
+  top: calc(50vh + 48px);
+  width: min(560px, 92vw);
+  text-align: center;
+  z-index: 2;
+  opacity: 0;
+  transform: translateX(-50%) translateY(14px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+  pointer-events: none;
+}
+.mascot-intro-text.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+  pointer-events: auto;
 }
 .mascot-intro-title {
   color: white;
@@ -570,17 +617,21 @@ footer p { color: #9ca3af; font-size: 13px; }
   margin-top: 22px;
 }
 .mascot-intro-skip { border-color: #9ca3af; }
-@keyframes mascot-intro-fly {
-  0% { transform: translate(52vw, 52vh) scale(0.45) rotate(10deg); opacity: 0; }
-  60% { opacity: 1; }
-  75% { transform: translate(0, 0) scale(1.05) rotate(-1.5deg); opacity: 1; }
-  100% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
-}
 @keyframes mascot-intro-idle {
   0%, 100% { transform: translateY(0) scale(1) rotate(0deg); }
   25% { transform: translateY(-9px) scale(1.02) rotate(-0.9deg); }
   50% { transform: translateY(0) scale(1.03) rotate(0.7deg); }
   75% { transform: translateY(-6px) scale(1.015) rotate(-0.4deg); }
+}
+@keyframes mascot-intro-land-squash {
+  0% { transform: scale(1, 1); }
+  70% { transform: scale(0.96, 1.06); }
+  85% { transform: scale(1.12, 0.85); }
+  100% { transform: scale(1, 1); }
+}
+@keyframes mascot-intro-boom {
+  0% { opacity: 0.9; transform: translate(-50%, -50%) scale(0.5); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.9); }
 }
 @keyframes mascot-intro-glow {
   0%, 100% { opacity: 0.45; transform: translate(-50%, -50%) scale(0.90); }
@@ -598,21 +649,20 @@ footer p { color: #9ca3af; font-size: 13px; }
   from { transform: translate(-50%, -50%) rotate(0deg); }
   to { transform: translate(-50%, -50%) rotate(360deg); }
 }
-@keyframes mascot-intro-beam-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@keyframes mascot-intro-fadeup {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
-}
 @media (prefers-reduced-motion: reduce) {
-  .mascot-intro-figure,
-  .mascot-intro-idle,
+  .mascot-intro-overlay,
   .mascot-intro-text,
   .mascot-intro-beam,
-  .mascot-intro-rays { animation: none; }
+  .mascot-intro-close { transition: none; }
+  .mascot-intro-flight.is-circling .mascot-intro-idle,
+  .mascot-intro-flight.is-talking .mascot-intro-idle,
+  .mascot-intro-flight.is-exiting .mascot-intro-idle,
+  .mascot-intro-flight.is-landing .mascot-intro-idle,
+  .mascot-intro-flight.is-talking .mascot-intro-boom { animation: none; }
+  .mascot-intro-overlay.is-talking .mascot-intro-rays { animation: none; opacity: 0.8; }
   .mascot-intro-aura,
   .mascot-intro-aura-core { animation: none; opacity: 0.8; }
   .mascot-intro-mouth { opacity: 0; }
+  .mascot-intro-boom { display: none; }
+  .mascot-fly-img { display: none; }
 }
