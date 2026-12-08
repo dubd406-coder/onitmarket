@@ -691,17 +691,18 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
   to { opacity: 0; transform: translate(var(--sx, 30px), var(--sy, -40px)) rotate(160deg); }
 }
 /* Talking mouth: a small SVG over the mascot's real mouth (measured on
-   the current image: mouth x 46-61%, y 27-31.5%; teeth x 50-59%,
-   y 28.5-30.5%). Just the lips part — a small soft oval that grows
-   downward from the lip line. The upper lip never moves, the jaw never
-   drops, the mouth never stretches wider. Closed, nothing shows at all:
-   the resting face is just the image, which already looks right. */
+   the video-mascot image: mouth x 47.2-55.3%, y 17.2-21.0%; teeth
+   x 48.8-53.7%, y 18.1-19.6%). Just the lips part — a small soft oval
+   that grows downward from the lip line. The upper lip never moves, the
+   jaw never drops, the mouth never stretches wider. Closed, nothing
+   shows at all: the resting face is just the image, which already
+   looks right. */
 .mascot-intro-mouth {
   position: absolute;
-  left: 44.5%;
-  top: 26.5%;
-  width: 18%;
-  height: 5.5%;
+  left: 46.3%;
+  top: 16.6%;
+  width: 10%;
+  height: 3.06%;
   overflow: visible;
   pointer-events: none;
 }

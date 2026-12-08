@@ -515,7 +515,7 @@ export default function MascotIntro() {
       <video
         ref={videoRef}
         className={`mascot-intro-hero-video${phase === "hero" ? " is-visible" : ""}`}
-        src="/images/onit-mascot-hero.mp4?v=2"
+        src="/images/onit-mascot-hero.mp4?v=3"
         muted
         playsInline
         preload="auto"
@@ -537,12 +537,12 @@ export default function MascotIntro() {
         <div className="mascot-intro-idle">
           <img
             className="mascot-intro-img mascot-stand-img"
-            src="/images/onit-mascot.webp?v=5"
+            src="/images/onit-mascot.webp?v=6"
             alt="OnIt, the ONIT Market mascot"
           />
           <img
             className="mascot-intro-img mascot-fly-img"
-            src="/images/onit-mascot-flying.webp?v=3"
+            src="/images/onit-mascot-flying.webp?v=4"
             alt=""
             aria-hidden="true"
           />
