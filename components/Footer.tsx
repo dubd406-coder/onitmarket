@@ -10,6 +10,7 @@ export default function Footer() {
             ONIT<span>MARKET</span><span className="tm">™</span>
           </Link>
           <p>Buy · Sell · Barter · Trade · Work · Auctions</p>
+          <p>Founder and CEO — D. Downing</p>
         </div>
         <div>
           <Link href="/browse">Browse</Link> ·{" "}
