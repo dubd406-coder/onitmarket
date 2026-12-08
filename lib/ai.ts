@@ -12,10 +12,10 @@
  * fall back to the free guide (see lib/appraisal.ts) instead of
  * erroring.
  *
- * Model: gpt-4o-mini by default — cheap (pennies per call; the $5
- * detailed-appraisal fee covers it many times over). Set
+ * Model: gpt-4o-mini by default — cheap (pennies per call). Set
  * OPENAI_MODEL=gpt-4o for better vision accuracy on photo
- * appraisals — it costs more per call.
+ * appraisals — it costs more per call. Detailed appraisals are
+ * free to visitors, so the cost is covered by the sale, not a fee.
  */
 
 const OPENAI_URL = "https://api.openai.com/v1/chat/completions";

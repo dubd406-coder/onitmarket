@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 const SEEN_KEY = "onit-intro-seen";
 
 const BODY_TEXT =
-  "This is ONIT Market — a one-stop spot where you're in charge. Buy, sell, barter, trade, and bid on just about anything, your way.";
+  "Welcome to ONIT Market — buy, sell, barter, trade, and bid on just about anything, your way. I'm OnIt, your Bigfoot guide: I can tell you what something's worth, find you a deal, or help with buying, selling, and more. Just ask!";
 const WORDS = BODY_TEXT.split(" ");
 const WORD_MS = 80;
 const TYPE_DELAY_MS = 300;

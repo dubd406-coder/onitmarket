@@ -31,10 +31,11 @@ interface FlyImg {
 
 const GREETING: ChatMsg = {
   role: "bot",
-  text: "Hi, I'm OnIt! I'm the Bigfoot of ONIT Market. I can help you figure out what something's worth, how to buy or sell, auctions, trades, and more. What can I do for you?",
+  text: "Hi, I'm OnIt! Your Bigfoot guide to ONIT Market. I can tell you what something's worth, help you buy, sell, auction, or trade, sort out shipping, delivery, and payouts, find you a deal — or draft a note to support. What's on your mind?",
   links: [
     { label: "What's my item worth?", href: "/appraise" },
     { label: "Browse listings", href: "/browse" },
+    { label: "See Partner Deals", href: "/deals" },
   ],
 };
 
@@ -43,6 +44,8 @@ const QUICK_REPLIES = [
   "How do I sell?",
   "How do auctions work?",
   "How do trades work?",
+  "How does delivery work?",
+  "Contact support",
 ];
 
 const rectOf = (el: Element): FlyRect => {
