@@ -441,8 +441,9 @@ export default function MascotIntro() {
   if (!show) return null;
 
   // The mouth is a small soft oval over the mascot's real mouth,
-  // measured on the current image (visual grounding): mouth x 46-61%,
-  // y 27-31.5%; teeth x 50-59%, y 28.5-30.5%. The oval is much narrower
+  // measured on the current video-match image (visual grounding):
+  // mouth x 47.2-55.3%, y 17.2-21.0%; teeth x 48.8-53.7%,
+  // y 18.1-19.6% (see .mascot-intro-mouth in globals.css). The oval is
   // than the full smile and only a few pixels tall when open. It grows
   // downward from the lip line (transform origin at the top), so the
   // upper lip never moves, the jaw never drops, and the mouth never

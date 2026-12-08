@@ -196,13 +196,16 @@ export default function MascotChat() {
         aria-expanded={open}
         onClick={toggleChat}
       >
-        <img src="/images/onit-mascot.webp?v=6" alt="" aria-hidden />
+        {/* Face crop (head + shoulders) so the button shows his face,
+            not the whole tiny body — the full-body image in a 64px
+            circle reads as a speck. Same video-match mascot, cropped. */}
+        <img src="/images/onit-mascot-face.webp?v=1" alt="" aria-hidden />
         {open ? <span className="mascot-fab-close">×</span> : null}
       </button>
 
       {flyImg ? (
         <img
-          src="/images/onit-mascot.webp?v=6"
+          src="/images/onit-mascot-face.webp?v=1"
           alt=""
           aria-hidden
           className="mascot-fly-img"
@@ -230,7 +233,7 @@ export default function MascotChat() {
         <div className="mascot-panel" role="dialog" aria-label="Chat with OnIt">
           <div className="mascot-head">
             <img
-              src="/images/onit-mascot.webp?v=6"
+              src="/images/onit-mascot-face.webp?v=1"
               alt="OnIt, the ONIT Market mascot"
               style={headHidden ? { opacity: 0 } : undefined}
             />
