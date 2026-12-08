@@ -668,3 +668,29 @@ footer p { color: #9ca3af; font-size: 13px; }
   .mascot-intro-boom { display: none; }
   .mascot-fly-img { display: none; }
 }
+
+/* --- Delivery section (OnIt Express, merged in) --- */
+.pill.example { background: #fef08a; color: #713f12; }
+.cat-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
+.cat-chip {
+  display: inline-block; background: white; border: 1px solid var(--border);
+  border-radius: 20px; padding: 8px 14px; font-size: 13px; font-weight: 700;
+}
+.cat-chip.active { background: var(--dark); color: white; border-color: var(--dark); }
+.menu-row {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--border);
+}
+.menu-row:last-child { border-bottom: 0; }
+.menu-row h4 { margin: 0 0 4px; }
+.menu-row p { margin: 0; font-size: 13px; color: var(--muted); }
+.steps { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0; }
+.step {
+  border: 1px solid var(--border); border-radius: 20px; padding: 6px 12px;
+  font-size: 12px; font-weight: 700; color: var(--muted); background: white;
+}
+.step.done { background: #ecfccb; border-color: #d9f99d; color: #365314; }
+.step.current { background: var(--dark); border-color: var(--dark); color: white; }
+.totals { display: grid; gap: 6px; font-size: 14px; }
+.totals .row { display: flex; justify-content: space-between; }
+.totals .row.total { font-weight: 900; font-size: 17px; border-top: 1px solid var(--border); padding-top: 8px; }

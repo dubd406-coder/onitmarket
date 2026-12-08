@@ -11,10 +11,12 @@ const WORDS = BODY_TEXT.split(" ");
 const WORD_MS = 80;
 const TYPE_DELAY_MS = 300;
 
-// Flight timings (ms): fly in -> one full circle -> land with a boom.
-const ENTER_MS = 700;
-const CIRCLE_MS = 2400;
-const LAND_MS = 550;
+// Flight timings (ms): burst through the page -> fly in -> one full
+// circle with swoops -> land with a boom. Total flight ~3.55s.
+const BURST_MS = 350;
+const ENTER_MS = 600;
+const CIRCLE_MS = 2100;
+const LAND_MS = 500;
 const EXIT_MS = 800;
 
 // Deterministic pseudo-random 0..1 so the mouth varies the same way each visit.
@@ -31,9 +33,10 @@ const openFor = (i: number) => {
   return Math.min(0.5, Math.max(0.12, 0.12 + 0.38 * hash01(i) + 0.1 * len));
 };
 
-type Phase = "enter" | "circle" | "land" | "talk" | "exit";
+type Phase = "burst" | "enter" | "circle" | "land" | "talk" | "exit";
 
 const PHASE_CLASS: Record<Phase, string> = {
+  burst: "is-bursting",
   enter: "is-entering",
   circle: "is-circling",
   land: "is-landing",
@@ -46,6 +49,13 @@ const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeInOutQuad = (t: number) =>
   t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 const easeInQuad = (t: number) => t * t;
+// Overshoot easing for the pop-through: he bursts out past full size and
+// settles back, like punching through the page.
+const easeOutBack = (t: number) => {
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+};
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 interface FlightPos {
@@ -97,7 +107,7 @@ const getGeom = (): Geom => {
 export default function MascotIntro() {
   const router = useRouter();
   const [show, setShow] = useState(false);
-  const [phase, setPhase] = useState<Phase>("enter");
+  const [phase, setPhase] = useState<Phase>("burst");
   const [typed, setTyped] = useState(0);
   // Lip parting 0 (lips together) to ~0.6 (a slight part), driven word by
   // word. Small on purpose: real lips talking part subtly, they do not
@@ -106,7 +116,7 @@ export default function MascotIntro() {
   const [reduced, setReduced] = useState(false);
   const flightRef = useRef<HTMLDivElement>(null);
   const posRef = useRef<FlightPos>({ x: 0, y: 0, scale: 0.45, rotate: 12, opacity: 0 });
-  const phaseRef = useRef<Phase>("enter");
+  const phaseRef = useRef<Phase>("burst");
   const rafRef = useRef(0);
   const doneRef = useRef(false);
   const exitingRef = useRef(false);
@@ -213,9 +223,10 @@ export default function MascotIntro() {
     return () => window.removeEventListener("keydown", onKey);
   }, [show, dismiss]);
 
-  // Flight sequence: fly in from bottom-right, one full circle around the
-  // screen, then land in the middle with a boom. Driven by rAF so the
-  // circle is a true circular path, not a CSS approximation.
+  // Flight sequence: burst through the page at the bottom-right corner,
+  // fly in, one full circle around the screen with superhero swoops,
+  // then land in the middle with a boom. Driven by rAF so the circle is
+  // a true circular path, not a CSS approximation.
   useEffect(() => {
     if (!show) return;
     if (reduced) {
@@ -229,48 +240,75 @@ export default function MascotIntro() {
     }
     const g = getGeom();
     // Park him off-screen bottom-right before the first frame so he never
-    // flashes at the landing spot. Rotate matches the enter start (16deg).
+    // flashes at the landing spot. Rotate matches the burst start (16deg).
     applyPos({ x: g.vw + 80, y: g.vh + 80, scale: 0.45, rotate: 16, opacity: 0 });
+    // Pop-through point: bottom-right corner, on screen, where he bursts
+    // through the page before flying in.
+    const burstTL = {
+      x: g.vw - g.figW * 0.75,
+      y: g.vh - g.figH * 0.75,
+    };
     const startTop = {
       x: g.cx - (g.figW * g.circleScale) / 2,
       y: g.landCY - g.R - (g.figH * g.circleScale) / 2,
     };
-    const fromOff = { x: g.vw + 80, y: g.vh + 80 };
-    let lastPhase: Phase = "enter";
+    const T_BURST = BURST_MS;
+    const T_ENTER = T_BURST + ENTER_MS;
+    const T_CIRCLE = T_ENTER + CIRCLE_MS;
+    const T_LAND = T_CIRCLE + LAND_MS;
+    let lastPhase: Phase = "burst";
     const t0 = performance.now();
     const tick = (now: number) => {
       const t = now - t0;
       let p: FlightPos;
       let ph: Phase;
-      if (t < ENTER_MS) {
-        const k = easeOutCubic(t / ENTER_MS);
+      if (t < T_BURST) {
+        // Pop-through: he punches through the page and pops out at the
+        // corner, scaling up fast from a point with an overshoot settle.
+        const k = t / BURST_MS;
+        ph = "burst";
+        p = {
+          x: burstTL.x,
+          y: burstTL.y,
+          scale: 0.05 + (0.55 - 0.05) * easeOutBack(k),
+          rotate: lerp(16, 12, easeOutCubic(k)),
+          opacity: Math.min(1, k * 2.5),
+        };
+      } else if (t < T_ENTER) {
+        const k = easeOutCubic((t - T_BURST) / ENTER_MS);
         ph = "enter";
         p = {
-          x: lerp(fromOff.x, startTop.x, k),
-          y: lerp(fromOff.y, startTop.y, k),
-          scale: lerp(0.45, g.circleScale, k),
+          x: lerp(burstTL.x, startTop.x, k),
+          y: lerp(burstTL.y, startTop.y, k),
+          scale: lerp(0.55, g.circleScale, k),
           // End tilted +12deg, matching the bank at the top of the loop
           // so there is no snap when the circle starts.
           rotate: lerp(16, 12, k),
-          opacity: Math.min(1, (t / ENTER_MS) * 1.6),
+          opacity: 1,
         };
-      } else if (t < ENTER_MS + CIRCLE_MS) {
-        const k = easeInOutQuad((t - ENTER_MS) / CIRCLE_MS);
+      } else if (t < T_CIRCLE) {
+        const k = easeInOutQuad((t - T_ENTER) / CIRCLE_MS);
         const theta = -Math.PI / 2 + k * Math.PI * 2;
         ph = "circle";
-        const cxp = g.cx + g.R * Math.cos(theta);
-        const cyp = g.landCY + g.R * Math.sin(theta);
+        // Superhero swoops: two up/down dives per loop and a breathing
+        // radius, so the circle feels like flying, not a carousel ride.
+        // All offsets are zero at k = 0 and k = 1, so the loop closes
+        // cleanly into the landing with no snap.
+        const swoop = Math.sin(k * Math.PI * 4) * 34;
+        const rPulse = 1 + 0.1 * Math.sin(k * Math.PI * 2);
+        const cxp = g.cx + g.R * rPulse * Math.cos(theta);
+        const cyp = g.landCY + g.R * rPulse * Math.sin(theta) + swoop;
         p = {
           x: cxp - (g.figW * g.circleScale) / 2,
           y: cyp - (g.figH * g.circleScale) / 2,
-          scale: g.circleScale,
+          scale: g.circleScale * (1 + 0.05 * Math.sin(k * Math.PI * 4)),
           // Bank into the turn: lean right while moving right (top of the
           // loop), lean left while moving left (bottom).
           rotate: -12 * Math.sin(theta),
           opacity: 1,
         };
-      } else if (t < ENTER_MS + CIRCLE_MS + LAND_MS) {
-        const k = (t - ENTER_MS - CIRCLE_MS) / LAND_MS;
+      } else if (t < T_LAND) {
+        const k = (t - T_CIRCLE) / LAND_MS;
         ph = "land";
         const y0 = g.landCY - g.R - (g.figH * g.circleScale) / 2;
         const x0 = g.cx - (g.figW * g.circleScale) / 2;
@@ -397,12 +435,20 @@ export default function MascotIntro() {
       <div ref={flightRef} className={`mascot-intro-flight ${phaseClass}`}>
         <div className="mascot-intro-aura" aria-hidden />
         <div className="mascot-intro-aura-core" aria-hidden />
+        <div className="mascot-intro-burst" aria-hidden />
         <div className="mascot-intro-boom" aria-hidden />
+        <div className="mascot-intro-boom-ring" aria-hidden />
         <div className="mascot-intro-idle">
           <img
             className="mascot-intro-img"
             src="/images/onit-mascot.webp?v=4"
             alt="OnIt, the ONIT Market mascot"
+          />
+          <img
+            className="mascot-intro-img mascot-fly-img"
+            src="/images/onit-mascot-flying.webp?v=1"
+            alt=""
+            aria-hidden="true"
           />
           <svg
             className="mascot-intro-mouth"
