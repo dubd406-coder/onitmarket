@@ -515,7 +515,7 @@ export default function MascotIntro() {
       <video
         ref={videoRef}
         className={`mascot-intro-hero-video${phase === "hero" ? " is-visible" : ""}`}
-        src="/images/onit-mascot-hero.mp4"
+        src="/images/onit-mascot-hero.mp4?v=2"
         muted
         playsInline
         preload="auto"
