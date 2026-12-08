@@ -362,17 +362,15 @@ export default function MascotIntro() {
 
   if (!show) return null;
 
-  // The mouth is an SVG that traces the mascot's actual smile, measured
-  // on the current image: corners at (43%, 28.3%) and (65%, 28.3%) of the
-  // figure, seam dipping to (54%, 29.6%) at the center. Two layers:
-  //  - a static lip-seam stroke that always follows the smile curve (the
-  //    closed mouth is just this thin lip line, never a grin);
-  //  - a dark interior lens that drops the jaw (scaleY anchored at the
-  //    upper lip) and fades in as it opens, so it reads as a real mouth
-  //    opening. It is fully transparent when closed, so no straight
-  //    flattened edge ever shows above the smile.
-  const mouthScaleY = 0.12 + mouth * 1.0;
-  const mouthScaleX = 1 + mouth * 0.05;
+  // The mouth is a small soft oval over the mascot's real mouth,
+  // measured on the current image (visual grounding): mouth x 46-61%,
+  // y 27-31.5%; teeth x 50-59%, y 28.5-30.5%. The oval is much narrower
+  // than the full smile and only a few pixels tall when open. It grows
+  // downward from the lip line (transform origin at the top), so the
+  // upper lip never moves, the jaw never drops, and the mouth never
+  // stretches wider — only the lips part, the way Gizmo's did. Closed
+  // it is fully transparent, so the resting face is just the image.
+  const mouthScaleY = 0.1 + mouth * 1.3;
   const mouthOpacity = Math.min(1, mouth * 2.5);
   const phaseClass = PHASE_CLASS[phase];
 
@@ -409,36 +407,34 @@ export default function MascotIntro() {
           <svg
             className="mascot-intro-mouth"
             aria-hidden="true"
-            viewBox="0 0 250 55"
+            viewBox="0 0 180 55"
             focusable="false"
           >
             <defs>
-              <linearGradient id="onitMouthGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#6b2a20" />
-                <stop offset="55%" stopColor="#3d1712" />
-                <stop offset="100%" stopColor="#220c08" />
-              </linearGradient>
+              <radialGradient
+                id="onitMouthGrad"
+                cx="0.5"
+                cy="0.45"
+                r="0.65"
+              >
+                <stop offset="0%" stopColor="#5c241c" />
+                <stop offset="70%" stopColor="#33120e" />
+                <stop offset="100%" stopColor="#1f0b08" />
+              </radialGradient>
             </defs>
-            <g
+            <ellipse
+              cx="90"
+              cy="35"
+              rx="24"
+              ry="7"
+              fill="url(#onitMouthGrad)"
               style={{
-                transform: `scale(${mouthScaleX.toFixed(3)}, ${mouthScaleY.toFixed(3)})`,
-                transformOrigin: "125px 7px",
+                transform: `scale(1, ${mouthScaleY.toFixed(3)})`,
+                transformOrigin: "90px 28px",
                 transformBox: "view-box",
                 transition: "transform 30ms ease-out, opacity 30ms ease-out",
                 opacity: mouthOpacity.toFixed(3),
               }}
-            >
-              <path
-                d="M 15 7 Q 125 33 235 7 Q 125 72 15 7 Z"
-                fill="url(#onitMouthGrad)"
-              />
-            </g>
-            <path
-              d="M 15 7 Q 125 33 235 7"
-              fill="none"
-              stroke="#33120e"
-              strokeWidth="3"
-              strokeLinecap="round"
             />
           </svg>
         </div>

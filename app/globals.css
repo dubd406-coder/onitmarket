@@ -566,15 +566,17 @@ footer p { color: #9ca3af; font-size: 13px; }
   height: auto;
   display: block;
 }
-/* Talking mouth: an SVG tracing the mascot's actual smile (see
-   MascotIntro.tsx for the measured coordinates). A dark lens following
-   the smile curve that drops the jaw when he talks; closed it is a thin
-   lip line, never a grin. */
+/* Talking mouth: a small SVG over the mascot's real mouth (measured on
+   the current image: mouth x 46-61%, y 27-31.5%; teeth x 50-59%,
+   y 28.5-30.5%). Just the lips part — a small soft oval that grows
+   downward from the lip line. The upper lip never moves, the jaw never
+   drops, the mouth never stretches wider. Closed, nothing shows at all:
+   the resting face is just the image, which already looks right. */
 .mascot-intro-mouth {
   position: absolute;
-  left: 41.5%;
-  top: 27.6%;
-  width: 25%;
+  left: 44.5%;
+  top: 26.5%;
+  width: 18%;
   height: 5.5%;
   overflow: visible;
   pointer-events: none;
