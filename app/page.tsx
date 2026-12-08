@@ -182,6 +182,34 @@ export default async function Home() {
         </div>
       </section>
 
+      {/* Delivery — local places that don't deliver, brought to you */}
+      <section className="section" id="delivery">
+        <div className="wrap">
+          <div className="intro">
+            <div className="eyebrow">OnIt Express delivery</div>
+            <h2>Hungry? Need it now? We&apos;ll bring it.</h2>
+            <p className="muted">
+              Order from local restaurants and stores that don&apos;t offer
+              their own delivery — food, groceries, household goods,
+              hardware, and auto parts, delivered to your door in
+              Columbia Falls. You set the delivery fee for each place;
+              local couriers pick it up and bring it to you.
+            </p>
+          </div>
+          <div className="actions">
+            <Link className="btn" href="/delivery">
+              Order delivery →
+            </Link>
+            <Link className="btn outline" href="/delivery/partner/onboard">
+              List your place
+            </Link>
+            <Link className="btn outline" href="/delivery/courier">
+              Deliver with us
+            </Link>
+          </div>
+        </div>
+      </section>
+
       {/* Shop the Catalog — dropshipping preview, one product per supplier */}
       <section className="section" id="catalog">
         <div className="wrap">

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getCurrentProfile, getServerSupabase, isSupabaseConfigured } from "@/lib/supabase-server";
+import DeliveryCartLink from "@/components/DeliveryCartLink";
 
 export default async function Header() {
   const profile = await getCurrentProfile();
@@ -25,6 +26,7 @@ export default async function Header() {
         </Link>
         <nav className="navlinks">
           <Link href="/browse">Browse</Link>
+          <Link href="/delivery">Delivery</Link>
           <Link href="/deals">Partner Deals</Link>
           <Link href="/catalog">Catalog</Link>
           <Link href="/appraise">Appraise</Link>
@@ -33,6 +35,7 @@ export default async function Header() {
           <Link href="/#payments">Payments</Link>
         </nav>
         <div className="nav-actions">
+          <DeliveryCartLink />
           {profile ? (
             <>
               <Link className="btn ghost small" href="/notifications">

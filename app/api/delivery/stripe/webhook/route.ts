@@ -1,0 +1,196 @@
+import { NextResponse } from "next/server";
+import type Stripe from "stripe";
+import { getStripe, isStripeConfigured } from "@/lib/stripe";
+import { getServiceSupabase } from "@/lib/supabase-server";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * POST /api/delivery/stripe/webhook — Stripe sends delivery payment events here.
+ * No auth: Stripe proves the request with its signature header
+ * (STRIPE_WEBHOOK_SECRET). The raw body is read with request.text()
+ * — do not parse it as JSON first, or the signature won't verify.
+ *
+ * Events handled:
+ *   checkout.session.completed        → order paid ("placed"), legs
+ *                                     active and claimable by couriers
+ *   checkout.session.async_payment_failed → order cancelled
+ *   checkout.session.expired          → order cancelled
+ * Anything else is logged and ignored (200, no crash).
+ *
+ * Configure the endpoint in Stripe (Dashboard → Developers →
+ * Webhooks) with exactly these three events; see SETUP.md.
+ */
+export async function POST(request: Request) {
+  const stripe = getStripe();
+  // The delivery webhook is a SEPARATE Stripe endpoint from the
+  // Marketplace webhook, so it has its own signing secret.
+  // Set DELIVERY_STRIPE_WEBHOOK_SECRET to that endpoint's secret;
+  // it falls back to STRIPE_WEBHOOK_SECRET only if unset.
+  const webhookSecret =
+    process.env.DELIVERY_STRIPE_WEBHOOK_SECRET ??
+    process.env.STRIPE_WEBHOOK_SECRET;
+  if (!isStripeConfigured() || !stripe || !webhookSecret) {
+    return NextResponse.json(
+      { error: "Stripe isn't connected yet." },
+      { status: 503 }
+    );
+  }
+
+  const signature = request.headers.get("stripe-signature");
+  if (!signature) {
+    return NextResponse.json(
+      { error: "Missing stripe-signature header." },
+      { status: 400 }
+    );
+  }
+
+  let event: Stripe.Event;
+  try {
+    const rawBody = await request.text();
+    event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
+  } catch (err) {
+    console.error(
+      "[stripe webhook] signature verification failed:",
+      err instanceof Error ? err.message : err
+    );
+    return NextResponse.json(
+      { error: "Webhook signature verification failed." },
+      { status: 400 }
+    );
+  }
+
+  const service = getServiceSupabase();
+  if (!service) {
+    return NextResponse.json(
+      { error: "Supabase isn't configured." },
+      { status: 503 }
+    );
+  }
+
+  if (event.type === "checkout.session.completed") {
+    const session = event.data.object as Stripe.Checkout.Session;
+    const orderId = session.metadata?.order_id;
+    const paymentIntentId =
+      typeof session.payment_intent === "string"
+        ? session.payment_intent
+        : session.payment_intent?.id ?? null;
+
+    type WebhookOrder = { id: string; status: string };
+    let order: WebhookOrder | null = null;
+    if (orderId) {
+      const { data } = await service
+        .from("delivery_orders")
+        .select("id, status")
+        .eq("id", orderId)
+        .single();
+      order = (data as unknown as WebhookOrder | null) ?? null;
+    }
+    if (!order) {
+      const { data } = await service
+        .from("delivery_orders")
+        .select("id, status")
+        .eq("stripe_checkout_session_id", session.id)
+        .single();
+      order = (data as unknown as WebhookOrder | null) ?? null;
+    }
+    if (!order) {
+      console.error(
+        "[stripe webhook] checkout.session.completed with no matching order:",
+        session.id
+      );
+      return NextResponse.json({ received: true });
+    }
+
+    // Already handled (e.g. a duplicate delivery) — stay idempotent.
+    if (order.status !== "pending") {
+      return NextResponse.json({ received: true });
+    }
+
+    // Receipt URL lives on the charge behind the payment intent.
+    let receiptUrl: string | null = null;
+    if (paymentIntentId) {
+      try {
+        const intent = await stripe.paymentIntents.retrieve(paymentIntentId, {
+          expand: ["latest_charge"],
+        });
+        const charge = intent.latest_charge;
+        if (charge && typeof charge === "object") {
+          receiptUrl = charge.receipt_url ?? null;
+        }
+      } catch (err) {
+        console.error(
+          "[stripe webhook] couldn't load receipt for order",
+          order.id,
+          err instanceof Error ? err.message : err
+        );
+      }
+    }
+
+    // The buyer's confirmed delivery address from Checkout
+    // (typed loosely: this Stripe version doesn't expose
+    // shipping_details on the Session type). Only overwrite the
+    // address the customer typed at checkout when Stripe actually
+    // collected one.
+    const shippingDetails = (
+      session as unknown as {
+        shipping_details?: {
+          name?: string | null;
+          address?: {
+            line1?: string | null;
+            line2?: string | null;
+            city?: string | null;
+            state?: string | null;
+            postal_code?: string | null;
+          } | null;
+        } | null;
+      }
+    ).shipping_details;
+    const update: Record<string, unknown> = {
+      status: "placed",
+      stripe_payment_intent_id: paymentIntentId,
+      stripe_checkout_session_id: session.id,
+      stripe_receipt_url: receiptUrl,
+    };
+    if (shippingDetails) {
+      update.delivery_address = shippingDetails;
+    }
+
+    await service
+      .from("delivery_orders")
+      .update(update)
+      .eq("id", order.id)
+      .eq("status", "pending");
+
+    // Legs are already "pending" (claimable) from checkout; the
+    // order moving to "placed" is what tells partners and couriers
+    // the order is real and paid.
+    return NextResponse.json({ received: true });
+  }
+
+  if (
+    event.type === "checkout.session.async_payment_failed" ||
+    event.type === "checkout.session.expired"
+  ) {
+    const session = event.data.object as Stripe.Checkout.Session;
+    const orderId = session.metadata?.order_id;
+    if (orderId) {
+      // Only cancel orders still waiting for payment.
+      await service
+        .from("delivery_orders")
+        .update({ status: "cancelled" })
+        .eq("id", orderId)
+        .eq("status", "pending");
+    } else {
+      await service
+        .from("delivery_orders")
+        .update({ status: "cancelled" })
+        .eq("stripe_checkout_session_id", session.id)
+        .eq("status", "pending");
+    }
+    return NextResponse.json({ received: true });
+  }
+
+  console.log(`[stripe webhook] unhandled event type: ${event.type}`);
+  return NextResponse.json({ received: true });
+}

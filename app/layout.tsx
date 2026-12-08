@@ -4,6 +4,7 @@ import Footer from "@/components/Footer";
 import SetupNotice from "@/components/SetupNotice";
 import MascotChat from "@/components/MascotChat";
 import MascotIntro from "@/components/MascotIntro";
+import { DeliveryCartProvider } from "@/components/DeliveryCartProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -24,15 +25,17 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <div className="topbar">
-          <strong>ONIT MARKET</strong> — Buy it. Sell it. Trade it. Get ONit.
-        </div>
-        <SetupNotice />
-        <Header />
-        <main>{children}</main>
-        <Footer />
-        <MascotChat />
-        <MascotIntro />
+        <DeliveryCartProvider>
+          <div className="topbar">
+            <strong>ONIT MARKET</strong> — Buy it. Sell it. Trade it. Get ONit.
+          </div>
+          <SetupNotice />
+          <Header />
+          <main>{children}</main>
+          <Footer />
+          <MascotChat />
+          <MascotIntro />
+        </DeliveryCartProvider>
       </body>
     </html>
   );
