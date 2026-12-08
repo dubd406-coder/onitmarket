@@ -114,6 +114,13 @@ export default function MascotIntro() {
   // flap wide open for every word.
   const [mouth, setMouth] = useState(0);
   const [reduced, setReduced] = useState(false);
+  // Geometry of the cartoon rip (torn hole he bursts through), set when
+  // the flight starts; the rip renders only during burst/enter.
+  const [ripGeom, setRipGeom] = useState<{
+    left: number;
+    top: number;
+    size: number;
+  } | null>(null);
   const flightRef = useRef<HTMLDivElement>(null);
   const posRef = useRef<FlightPos>({ x: 0, y: 0, scale: 0.45, rotate: 12, opacity: 0 });
   const phaseRef = useRef<Phase>("burst");
@@ -131,6 +138,18 @@ export default function MascotIntro() {
       // flashing an intro the visitor can never dismiss for the session.
     }
   }, []);
+
+  // While the intro is playing, hide the floating chat-button mascot so
+  // only ONE mascot is ever on screen. He comes back as the intro flies
+  // down into him (exit phase), so the landing target is still there.
+  useEffect(() => {
+    const b = document.body;
+    b.classList.toggle("onit-intro-active", show);
+    b.classList.toggle("onit-intro-exiting", show && phase === "exit");
+    return () => {
+      b.classList.remove("onit-intro-active", "onit-intro-exiting");
+    };
+  }, [show, phase]);
 
   const applyPos = useCallback((p: FlightPos) => {
     posRef.current = p;
@@ -248,6 +267,15 @@ export default function MascotIntro() {
       x: g.vw - g.figW * 0.75,
       y: g.vh - g.figH * 0.75,
     };
+    // Cartoon rip: the jagged torn hole he rips through, centered on the
+    // burst point. It renders only during burst/enter and heals shut as
+    // he flies away, so the page is clean for reading afterwards.
+    const ripSize = g.figW * 1.7;
+    setRipGeom({
+      left: burstTL.x + g.figW / 2 - ripSize / 2,
+      top: burstTL.y + g.figH / 2 - ripSize / 2,
+      size: ripSize,
+    });
     const startTop = {
       x: g.cx - (g.figW * g.circleScale) / 2,
       y: g.landCY - g.R - (g.figH * g.circleScale) / 2,
@@ -336,7 +364,10 @@ export default function MascotIntro() {
       }
     };
     rafRef.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafRef.current);
+    return () => {
+      cancelAnimationFrame(rafRef.current);
+      setRipGeom(null);
+    };
   }, [show, reduced, applyPos]);
 
   // Keep him on the landing spot if the window resizes mid-greeting.
@@ -432,6 +463,40 @@ export default function MascotIntro() {
       <div className="mascot-intro-beam" aria-hidden />
       <div className="mascot-intro-rays" aria-hidden />
 
+      {/* Cartoon rip: he tears through the page surface at the burst
+          point, then the tear heals shut as he flies away. Only visible
+          during burst/enter; the page is completely normal afterwards. */}
+      {ripGeom && (phase === "burst" || phase === "enter") ? (
+        <div
+          className={`mascot-intro-rip${phase === "enter" ? " is-healing" : ""}`}
+          aria-hidden
+          style={{
+            left: ripGeom.left,
+            top: ripGeom.top,
+            width: ripGeom.size,
+            height: ripGeom.size,
+          }}
+        >
+          <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+            <polygon
+              points="184,100 184,122 183,148 159,159 143,174 123,184 100,177 78,182 56,177 35,165 36,137 23,121 26,100 10,76 22,55 48,48 51,16 75,6 100,11 123,15 138,34 151,49 174,57 171,81"
+              fill="#f8fafc"
+              stroke="#0b1220"
+              strokeWidth="3"
+              strokeLinejoin="round"
+            />
+            <polygon
+              points="148,100 147,113 139,122 138,138 126,146 116,159 100,154 85,155 73,147 60,140 54,127 52,113 36,100 38,83 47,70 59,59 75,56 87,53 100,50 112,56 130,49 137,63 153,70 150,87"
+              fill="#a3e635"
+            />
+          </svg>
+          <span className="mascot-intro-shred s1" aria-hidden />
+          <span className="mascot-intro-shred s2" aria-hidden />
+          <span className="mascot-intro-shred s3" aria-hidden />
+          <span className="mascot-intro-shred s4" aria-hidden />
+        </div>
+      ) : null}
+
       <div ref={flightRef} className={`mascot-intro-flight ${phaseClass}`}>
         <div className="mascot-intro-aura" aria-hidden />
         <div className="mascot-intro-aura-core" aria-hidden />
@@ -440,7 +505,7 @@ export default function MascotIntro() {
         <div className="mascot-intro-boom-ring" aria-hidden />
         <div className="mascot-intro-idle">
           <img
-            className="mascot-intro-img"
+            className="mascot-intro-img mascot-stand-img"
             src="/images/onit-mascot.webp?v=4"
             alt="OnIt, the ONIT Market mascot"
           />

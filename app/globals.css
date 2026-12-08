@@ -279,8 +279,20 @@ footer p { color: #9ca3af; font-size: 13px; }
   cursor: pointer;
   box-shadow: 0 8px 24px rgba(16, 24, 39, 0.35);
   overflow: hidden;
+  transition: opacity 0.4s ease;
 }
 .mascot-fab img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* While the intro is playing, the chat-button mascot hides so only one
+   mascot is ever visible. He returns as the intro flies down into him
+   (exit), so the landing target is still there to measure. */
+body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
+  opacity: 0;
+  pointer-events: none;
+  /* Vanish instantly when the intro starts (no fade-out overlap with the
+     bursting mascot); the base rule's transition still fades him back in
+     gently when the intro ends. */
+  transition: none;
+}
 /* Flying mascot image (FLIP) between the chat button and the panel header:
    fixed at the measured "from" rect, transform animates to the "to" rect. */
 .mascot-fly-img {
@@ -566,6 +578,84 @@ footer p { color: #9ca3af; font-size: 13px; }
   height: auto;
   display: block;
 }
+/* Only ONE intro mascot at a time: the flying pose while he flies in,
+   the standing pose once he has landed to talk. Both images stay in the
+   DOM so the swap is instant; exactly one is displayed per phase. */
+.mascot-intro-flight .mascot-fly-img {
+  display: none;
+  position: relative;
+  border-radius: 0;
+  transition: none;
+}
+.mascot-intro-flight.is-bursting .mascot-fly-img,
+.mascot-intro-flight.is-entering .mascot-fly-img,
+.mascot-intro-flight.is-circling .mascot-fly-img,
+.mascot-intro-flight.is-landing .mascot-fly-img,
+.mascot-intro-flight.is-exiting .mascot-fly-img {
+  display: block;
+}
+.mascot-intro-flight.is-bursting .mascot-stand-img,
+.mascot-intro-flight.is-entering .mascot-stand-img,
+.mascot-intro-flight.is-circling .mascot-stand-img,
+.mascot-intro-flight.is-landing .mascot-stand-img,
+.mascot-intro-flight.is-exiting .mascot-stand-img {
+  display: none;
+}
+/* The talking mouth belongs to the landed standing mascot only — it
+   never shows on the flying pose. (The mouth SVG position and size
+   below are untouched.) */
+.mascot-intro-flight:not(.is-talking) .mascot-intro-mouth {
+  display: none;
+}
+/* Cartoon rip: he tears through the page surface to get in. The jagged
+   hole rips open at the burst point, then heals shut as he flies away,
+   so the page is completely back to normal for reading. */
+.mascot-intro-rip {
+  position: fixed;
+  z-index: 1;
+  pointer-events: none;
+  animation: mascot-intro-rip-tear 0.35s ease-out both;
+}
+.mascot-intro-rip.is-healing {
+  animation: mascot-intro-rip-heal 0.5s ease-in both;
+}
+.mascot-intro-rip svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 0 18px rgba(163, 230, 53, 0.65));
+}
+/* Little torn-paper shreds that burst off the tear as he rips through. */
+.mascot-intro-shred {
+  position: absolute;
+  width: 0;
+  height: 0;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 12px solid #f8fafc;
+  opacity: 0;
+}
+.mascot-intro-rip:not(.is-healing) .mascot-intro-shred {
+  animation: mascot-intro-shred-fly 0.45s ease-out both;
+}
+.mascot-intro-shred.s1 { left: 10%; top: 6%; --sx: -34px; --sy: -46px; }
+.mascot-intro-shred.s2 { right: 8%; top: 14%; --sx: 40px; --sy: -34px; animation-delay: 0.03s; }
+.mascot-intro-shred.s3 { left: 6%; bottom: 12%; --sx: -42px; --sy: 36px; animation-delay: 0.05s; }
+.mascot-intro-shred.s4 { right: 10%; bottom: 8%; --sx: 36px; --sy: 44px; animation-delay: 0.02s; }
+@keyframes mascot-intro-rip-tear {
+  from { transform: scale(0) rotate(-14deg); opacity: 0; }
+  60% { transform: scale(1.12) rotate(4deg); opacity: 1; }
+  to { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+@keyframes mascot-intro-rip-heal {
+  from { transform: scale(1) rotate(0deg); opacity: 1; }
+  to { transform: scale(0.35) rotate(8deg); opacity: 0; }
+}
+@keyframes mascot-intro-shred-fly {
+  from { opacity: 1; transform: translate(0, 0) rotate(0deg); }
+  to { opacity: 0; transform: translate(var(--sx, 30px), var(--sy, -40px)) rotate(160deg); }
+}
 /* Talking mouth: a small SVG over the mascot's real mouth (measured on
    the current image: mouth x 46-61%, y 27-31.5%; teeth x 50-59%,
    y 28.5-30.5%). Just the lips part — a small soft oval that grows
@@ -667,6 +757,7 @@ footer p { color: #9ca3af; font-size: 13px; }
   .mascot-intro-mouth { opacity: 0; }
   .mascot-intro-boom { display: none; }
   .mascot-fly-img { display: none; }
+  .mascot-intro-rip { display: none; }
 }
 
 /* --- Delivery section (OnIt Express, merged in) --- */
