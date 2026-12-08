@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
-import { getStripe, isStripeConfigured } from "@/lib/stripe";
+import {
+  extractCheckoutShippingAddress,
+  getStripe,
+  isStripeConfigured,
+} from "@/lib/stripe";
 import { promotionStartFor } from "@/lib/promotions";
 import { getServiceSupabase } from "@/lib/supabase-server";
 
@@ -158,15 +162,11 @@ export async function POST(request: Request) {
         stripe_receipt_url: receiptUrl,
         // The buyer's confirmed mailing address (Phase 2b) — the
         // seller ships to this address; tracking + this address
-        // together are the shipment proof for the payout. (Typed
-        // loosely: stripe-node's Session type doesn't expose
-        // shipping_details in this version.)
-        shipping_address:
-          (
-            session as unknown as {
-              shipping_details?: Record<string, unknown> | null;
-            }
-          ).shipping_details ?? null,
+        // together are the shipment proof for the payout. Read it
+        // with the shared helper: the current Stripe API version
+        // puts it under collected_information.shipping_details,
+        // not the top-level shipping_details field.
+        shipping_address: extractCheckoutShippingAddress(session),
       })
       .eq("id", order.id);
 

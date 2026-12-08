@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
-import { getStripe, isStripeConfigured } from "@/lib/stripe";
+import {
+  extractCheckoutShippingAddress,
+  getStripe,
+  isStripeConfigured,
+} from "@/lib/stripe";
 import { getServiceSupabase } from "@/lib/supabase-server";
 
 export const dynamic = "force-dynamic";
@@ -127,25 +131,14 @@ export async function POST(request: Request) {
       }
     }
 
-    // The buyer's confirmed delivery address from Checkout
-    // (typed loosely: this Stripe version doesn't expose
-    // shipping_details on the Session type). Only overwrite the
+    // The buyer's confirmed delivery address from Checkout. Read
+    // it with the shared helper: the current Stripe API version
+    // puts it under collected_information.shipping_details, not
+    // the top-level shipping_details field (reading only the
+    // top-level field silently saves nothing). Only overwrite the
     // address the customer typed at checkout when Stripe actually
     // collected one.
-    const shippingDetails = (
-      session as unknown as {
-        shipping_details?: {
-          name?: string | null;
-          address?: {
-            line1?: string | null;
-            line2?: string | null;
-            city?: string | null;
-            state?: string | null;
-            postal_code?: string | null;
-          } | null;
-        } | null;
-      }
-    ).shipping_details;
+    const shippingDetails = extractCheckoutShippingAddress(session);
     const update: Record<string, unknown> = {
       status: "placed",
       stripe_payment_intent_id: paymentIntentId,

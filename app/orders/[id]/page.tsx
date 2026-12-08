@@ -63,7 +63,26 @@ export default async function OrderDetailPage({
   if (payoutDue) {
     try {
       const attempt = await releasePayout(order.id);
-      if (attempt.payoutStatus !== payoutStatus) {
+      if (
+        attempt.ok &&
+        (attempt.payoutStatus === "released" ||
+          attempt.payoutStatus === "paid")
+      ) {
+        // The payout was just created at Stripe — show it released
+        // right away. Don't rely only on the re-fetch below: it can
+        // return the pre-update row and make a released payout
+        // look held, which is exactly what happened on Dec 8
+        // (payout created, page still showed Held until the
+        // Release button was clicked).
+        payoutStatus = attempt.payoutStatus;
+        order = {
+          ...order,
+          payout_status: attempt.payoutStatus,
+          stripe_payout_id:
+            attempt.payoutId ?? order.stripe_payout_id ?? null,
+          payout_released_at: new Date().toISOString(),
+        };
+      } else if (attempt.payoutStatus !== payoutStatus) {
         const { data: fresh } = await supabase
           .from("orders")
           .select("*, listing:listings(*), buyer:profiles!orders_buyer_id_fkey(*), seller:profiles!orders_seller_id_fkey(*)")
@@ -74,8 +93,22 @@ export default async function OrderDetailPage({
           payoutStatus = order.payout_status ?? "held";
         }
       }
-    } catch {
-      // Best-effort only; the button below is the fallback.
+      if (!attempt.ok) {
+        console.log(
+          "[order page] auto-release held for order",
+          id,
+          attempt.reason,
+          attempt.message
+        );
+      }
+    } catch (err) {
+      // Best-effort only; the button below is the fallback. Log
+      // it — a silent auto-release failure is invisible otherwise.
+      console.error(
+        "[order page] auto-release attempt failed for order",
+        id,
+        err instanceof Error ? err.message : err
+      );
     }
   }
   const addr = order.shipping_address?.address;

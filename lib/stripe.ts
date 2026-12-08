@@ -55,3 +55,57 @@ export function getStripe(): Stripe | null {
 export function platformFeeCents(amountCents: number): number {
   return Math.round((amountCents * getPlatformFeePercent()) / 100);
 }
+
+export interface CheckoutShippingAddress {
+  name?: string | null;
+  address?: {
+    line1?: string | null;
+    line2?: string | null;
+    city?: string | null;
+    state?: string | null;
+    postal_code?: string | null;
+    country?: string | null;
+  } | null;
+}
+
+/**
+ * The buyer's mailing address from a Stripe Checkout Session.
+ *
+ * Stripe's API moved the shipping details under
+ * `collected_information.shipping_details` — the top-level
+ * `shipping_details` field is no longer populated in the API
+ * version this SDK uses, so reading only it silently saves null
+ * and the order ends up with no mailing address even though the
+ * buyer typed one at checkout (verified Dec 8 2026 against a live
+ * test session: top-level `shipping_details` absent,
+ * `collected_information.shipping_details` present). Read the
+ * current location first, fall back to the legacy field, then to
+ * the customer details (which carry the same address). Returns the
+ * address in the shape the order record stores, or null when
+ * Stripe collected no address.
+ */
+export function extractCheckoutShippingAddress(
+  session: unknown
+): CheckoutShippingAddress | null {
+  const s = session as {
+    collected_information?: {
+      shipping_details?: CheckoutShippingAddress | null;
+    } | null;
+    shipping_details?: CheckoutShippingAddress | null;
+    customer_details?: {
+      name?: string | null;
+      address?: CheckoutShippingAddress["address"];
+    } | null;
+  } | null;
+  if (!s) return null;
+  const details =
+    s.collected_information?.shipping_details ?? s.shipping_details ?? null;
+  if (details?.address) {
+    return { name: details.name ?? null, address: details.address };
+  }
+  const customer = s.customer_details;
+  if (customer?.address) {
+    return { name: customer.name ?? null, address: customer.address };
+  }
+  return null;
+}

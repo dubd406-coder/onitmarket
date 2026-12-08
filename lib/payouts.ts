@@ -344,7 +344,7 @@ export async function releasePayout(
   // 'in_transit' — for us that means "released, on its way".
   const releasedStatus: PayoutStatus =
     payout.status === "paid" ? "paid" : "released";
-  const { data: updated } = await service
+  const { data: updated, error: updateError } = await service
     .from("orders")
     .update({
       payout_status: releasedStatus,
@@ -355,6 +355,28 @@ export async function releasePayout(
     .in("payout_status", ["held", "failed"])
     .select("id")
     .limit(1);
+  if (updateError) {
+    // The payout exists at Stripe, but the order row still says
+    // held — do NOT report "already released". The next retry
+    // (page open or Release button) picks up the same Stripe
+    // payout via the idempotency key and lands the update then.
+    // A failed update must never look like a finished release.
+    console.error(
+      "[payouts] payout created at Stripe but order update failed for order",
+      order.id,
+      "payout",
+      payout.id,
+      updateError.message
+    );
+    return {
+      ok: false,
+      payoutStatus: "held",
+      payoutId: payout.id,
+      reason: "failed",
+      message:
+        "The payout was created but couldn't be recorded — it will be retried. If it keeps failing, check the order.",
+    };
+  }
   if (!updated || updated.length === 0) {
     // Another call released it first — nothing more to do.
     return {

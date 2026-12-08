@@ -328,12 +328,21 @@ export const DEMO_PHOTOS: Record<string, string> = {
   "demo-7": "/images/hero-market.webp",
 };
 
+/**
+ * Money amounts, exact. Always two decimals ("$25.00", "$23.50",
+ * "$1.50", "$24.96") — never rounded away. Rounding money to
+ * whole dollars misrepresents what a buyer paid and what a
+ * seller receives (on Dec 8 2026 the order page showed "$24"
+ * for a $23.50 payout and "$2" for a $1.50 fee, which read as a
+ * payout error when the money was actually correct).
+ */
 export function formatPrice(cents: number | null, currency = "USD"): string {
   if (cents === null || cents === undefined) return "";
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   }).format(cents / 100);
 }
 
