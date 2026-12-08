@@ -196,13 +196,13 @@ export default function MascotChat() {
         aria-expanded={open}
         onClick={toggleChat}
       >
-        <img src="/images/onit-mascot.webp?v=4" alt="" aria-hidden />
+        <img src="/images/onit-mascot.webp?v=5" alt="" aria-hidden />
         {open ? <span className="mascot-fab-close">×</span> : null}
       </button>
 
       {flyImg ? (
         <img
-          src="/images/onit-mascot.webp?v=4"
+          src="/images/onit-mascot.webp?v=5"
           alt=""
           aria-hidden
           className="mascot-fly-img"
@@ -230,7 +230,7 @@ export default function MascotChat() {
         <div className="mascot-panel" role="dialog" aria-label="Chat with OnIt">
           <div className="mascot-head">
             <img
-              src="/images/onit-mascot.webp?v=4"
+              src="/images/onit-mascot.webp?v=5"
               alt="OnIt, the ONIT Market mascot"
               style={headHidden ? { opacity: 0 } : undefined}
             />
