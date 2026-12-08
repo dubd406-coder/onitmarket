@@ -542,7 +542,7 @@ export default function MascotIntro() {
           />
           <img
             className="mascot-intro-img mascot-fly-img"
-            src="/images/onit-mascot-flying.webp?v=2"
+            src="/images/onit-mascot-flying.webp?v=3"
             alt=""
             aria-hidden="true"
           />
