@@ -31,7 +31,7 @@ interface FlyImg {
 
 const GREETING: ChatMsg = {
   role: "bot",
-  text: "Hi, I'm OnIt! Your Bigfoot guide to ONIT Market. I can tell you what something's worth, help you buy, sell, auction, or trade, sort out shipping, delivery, and payouts, find you a deal — or draft a note to support. What's on your mind?",
+  text: "Hi, I'm On It, the super guide for your super one-stop shop. Come get On It at onitmarket.com. I can tell you what something's worth, help you buy, sell, auction, or trade, sort out shipping, delivery, and payouts, find you a deal — or draft a note to support. What's on your mind?",
   links: [
     { label: "What's my item worth?", href: "/appraise" },
     { label: "Browse listings", href: "/browse" },

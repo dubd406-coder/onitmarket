@@ -131,8 +131,9 @@ export default async function Home() {
             <div className="eyebrow">Meet the mascot</div>
             <h2>Hi, I&apos;m OnIt.</h2>
             <p>
-              I&apos;m the Bigfoot of ONIT Market — here to help you buy,
-              sell, barter, trade, and bid. Lowest fees, fastest payouts,
+              I&apos;m On It, the super guide for your super one-stop shop
+              — here to help you buy, sell, barter, trade, and bid. Come
+              get On It at onitmarket.com. Lowest fees, fastest payouts,
               and deals done your way.
             </p>
             <div className="actions">
