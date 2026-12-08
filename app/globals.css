@@ -456,8 +456,8 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
   height: 100vh;
   transform: translateX(-50%);
   background:
-    linear-gradient(to right, transparent 0%, rgba(236, 252, 203, 0.55) 50%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, rgba(163, 230, 53, 0.50) 30%, rgba(163, 230, 53, 0.20) 70%, transparent 100%);
+    linear-gradient(to right, transparent 0%, rgba(236, 252, 203, 0.07) 50%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, rgba(163, 230, 53, 0.06) 30%, rgba(163, 230, 53, 0.02) 70%, transparent 100%);
   filter: blur(10px);
   pointer-events: none;
   opacity: 0;
@@ -475,7 +475,7 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
   border-radius: 50%;
   background: repeating-conic-gradient(
     from 0deg,
-    rgba(163, 230, 53, 0.30) 0deg 4deg,
+    rgba(163, 230, 53, 0.04) 0deg 4deg,
     transparent 4deg 15deg
   );
   -webkit-mask-image: radial-gradient(circle, #000 0%, #000 32%, transparent 66%);
@@ -500,7 +500,25 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
   will-change: transform, opacity;
   pointer-events: none;
 }
-/* Layered glowing aura behind the mascot (outer halo). Travels with him. */
+/* Grand entrance video: fullscreen cinematic of him flying with real
+   limb motion. Only visible during the hero phase; the flight wrapper
+   is hidden then, so exactly one mascot is ever on screen. */
+.mascot-intro-hero-video {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.mascot-intro-hero-video.is-visible {
+  opacity: 1;
+}
+/* Layered glowing aura behind the mascot (outer halo). Travels with him.
+   Kept very faint on purpose — just a whisper of green. */
 .mascot-intro-aura {
   position: absolute;
   top: 50%;
@@ -511,14 +529,14 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
   border-radius: 50%;
   background: radial-gradient(
     circle,
-    rgba(163, 230, 53, 0.60),
-    rgba(163, 230, 53, 0.28) 42%,
-    rgba(163, 230, 53, 0.08) 62%,
+    rgba(163, 230, 53, 0.06),
+    rgba(163, 230, 53, 0.03) 42%,
+    rgba(163, 230, 53, 0.01) 62%,
     transparent 72%
   );
   filter: blur(6px);
   pointer-events: none;
-  /* Strong rhythmic pulse: brightens and swells on a ~1.8s beat. */
+  /* Faint rhythmic pulse: barely brightens and swells on a ~1.8s beat. */
   animation: mascot-intro-glow 1.8s ease-in-out infinite;
 }
 /* Bright core glow right behind the mascot (the light source). */
@@ -532,9 +550,9 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
   border-radius: 50%;
   background: radial-gradient(
     circle,
-    rgba(236, 252, 203, 0.85),
-    rgba(163, 230, 53, 0.55) 45%,
-    rgba(163, 230, 53, 0.12) 70%,
+    rgba(236, 252, 203, 0.08),
+    rgba(163, 230, 53, 0.06) 45%,
+    rgba(163, 230, 53, 0.01) 70%,
     transparent 78%
   );
   filter: blur(8px);
@@ -550,20 +568,40 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
   width: 130%;
   aspect-ratio: 1 / 1;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(163, 230, 53, 0.55) 0%, rgba(163, 230, 53, 0.18) 45%, transparent 68%);
+  background: radial-gradient(circle, rgba(163, 230, 53, 0.15) 0%, rgba(163, 230, 53, 0.05) 45%, transparent 68%);
   pointer-events: none;
   opacity: 0;
   transform: translate(-50%, -50%) scale(0.5);
 }
+.mascot-intro-flight.is-landing .mascot-intro-boom,
 .mascot-intro-flight.is-talking .mascot-intro-boom {
   animation: mascot-intro-boom 0.7s ease-out both;
+}
+/* Second shockwave ring on landing: a thin expanding circle. */
+.mascot-intro-boom-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 140%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  border: 3px solid rgba(163, 230, 53, 0.30);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.4);
+}
+.mascot-intro-flight.is-talking .mascot-intro-boom-ring {
+  animation: mascot-intro-boom-ring 0.9s ease-out 0.1s both;
+}
+@keyframes mascot-intro-boom-ring {
+  0% { opacity: 0.7; transform: translate(-50%, -50%) scale(0.4); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(2.2); }
 }
 /* Idle motion: gentle bob + breathing + sway, so he feels alive. */
 .mascot-intro-idle {
   position: relative;
   width: 100%;
 }
-.mascot-intro-flight.is-circling .mascot-intro-idle,
 .mascot-intro-flight.is-talking .mascot-intro-idle,
 .mascot-intro-flight.is-exiting .mascot-intro-idle {
   animation: mascot-intro-idle 4.2s ease-in-out infinite;
@@ -578,9 +616,11 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
   height: auto;
   display: block;
 }
-/* Only ONE intro mascot at a time: the flying pose while he flies in,
-   the standing pose once he has landed to talk. Both images stay in the
-   DOM so the swap is instant; exactly one is displayed per phase. */
+/* Only ONE intro mascot at a time: the flying pose while he bursts
+   through and while he flies down to the chat button, the standing
+   pose when he lands and talks. (The hero video covers the grand
+   entrance in between.) Both images stay in the DOM so the swap is
+   instant; exactly one is displayed per phase. */
 .mascot-intro-flight .mascot-fly-img {
   display: none;
   position: relative;
@@ -588,16 +628,10 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
   transition: none;
 }
 .mascot-intro-flight.is-bursting .mascot-fly-img,
-.mascot-intro-flight.is-entering .mascot-fly-img,
-.mascot-intro-flight.is-circling .mascot-fly-img,
-.mascot-intro-flight.is-landing .mascot-fly-img,
 .mascot-intro-flight.is-exiting .mascot-fly-img {
   display: block;
 }
 .mascot-intro-flight.is-bursting .mascot-stand-img,
-.mascot-intro-flight.is-entering .mascot-stand-img,
-.mascot-intro-flight.is-circling .mascot-stand-img,
-.mascot-intro-flight.is-landing .mascot-stand-img,
 .mascot-intro-flight.is-exiting .mascot-stand-img {
   display: none;
 }
@@ -624,7 +658,7 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
   height: 100%;
   display: block;
   overflow: visible;
-  filter: drop-shadow(0 0 18px rgba(163, 230, 53, 0.65));
+  filter: drop-shadow(0 0 18px rgba(163, 230, 53, 0.18));
 }
 /* Little torn-paper shreds that burst off the tear as he rips through. */
 .mascot-intro-shred {
@@ -711,9 +745,9 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
 .mascot-intro-skip { border-color: #9ca3af; }
 @keyframes mascot-intro-idle {
   0%, 100% { transform: translateY(0) scale(1) rotate(0deg); }
-  25% { transform: translateY(-9px) scale(1.02) rotate(-0.9deg); }
-  50% { transform: translateY(0) scale(1.03) rotate(0.7deg); }
-  75% { transform: translateY(-6px) scale(1.015) rotate(-0.4deg); }
+  25% { transform: translateY(-13px) scale(1.025) rotate(-1.2deg); }
+  50% { transform: translateY(0) scale(1.04) rotate(0.9deg); }
+  75% { transform: translateY(-9px) scale(1.02) rotate(-0.6deg); }
 }
 @keyframes mascot-intro-land-squash {
   0% { transform: scale(1, 1); }
@@ -722,20 +756,20 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
   100% { transform: scale(1, 1); }
 }
 @keyframes mascot-intro-boom {
-  0% { opacity: 0.9; transform: translate(-50%, -50%) scale(0.5); }
+  0% { opacity: 0.25; transform: translate(-50%, -50%) scale(0.5); }
   100% { opacity: 0; transform: translate(-50%, -50%) scale(1.9); }
 }
 @keyframes mascot-intro-glow {
-  0%, 100% { opacity: 0.45; transform: translate(-50%, -50%) scale(0.90); }
-  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); }
+  0%, 100% { opacity: 0.05; transform: translate(-50%, -50%) scale(0.90); }
+  50% { opacity: 0.12; transform: translate(-50%, -50%) scale(1.12); }
 }
 @keyframes mascot-intro-core {
-  0%, 100% { opacity: 0.55; transform: translate(-50%, -50%) scale(0.92); }
-  45% { opacity: 1; transform: translate(-50%, -50%) scale(1.10); }
+  0%, 100% { opacity: 0.06; transform: translate(-50%, -50%) scale(0.92); }
+  45% { opacity: 0.12; transform: translate(-50%, -50%) scale(1.10); }
 }
 @keyframes mascot-intro-rays-in {
   from { opacity: 0; }
-  to { opacity: 0.9; }
+  to { opacity: 0.12; }
 }
 @keyframes mascot-intro-rays-spin {
   from { transform: translate(-50%, -50%) rotate(0deg); }
@@ -746,18 +780,18 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
   .mascot-intro-text,
   .mascot-intro-beam,
   .mascot-intro-close { transition: none; }
-  .mascot-intro-flight.is-circling .mascot-intro-idle,
   .mascot-intro-flight.is-talking .mascot-intro-idle,
   .mascot-intro-flight.is-exiting .mascot-intro-idle,
   .mascot-intro-flight.is-landing .mascot-intro-idle,
   .mascot-intro-flight.is-talking .mascot-intro-boom { animation: none; }
-  .mascot-intro-overlay.is-talking .mascot-intro-rays { animation: none; opacity: 0.8; }
+  .mascot-intro-overlay.is-talking .mascot-intro-rays { animation: none; opacity: 0.12; }
   .mascot-intro-aura,
-  .mascot-intro-aura-core { animation: none; opacity: 0.8; }
+  .mascot-intro-aura-core { animation: none; opacity: 0.1; }
   .mascot-intro-mouth { opacity: 0; }
   .mascot-intro-boom { display: none; }
   .mascot-fly-img { display: none; }
   .mascot-intro-rip { display: none; }
+  .mascot-intro-hero-video { display: none; }
 }
 
 /* --- Delivery section (OnIt Express, merged in) --- */

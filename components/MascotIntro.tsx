@@ -11,13 +11,16 @@ const WORDS = BODY_TEXT.split(" ");
 const WORD_MS = 80;
 const TYPE_DELAY_MS = 300;
 
-// Flight timings (ms): burst through the page -> fly in -> one full
-// circle with swoops -> land with a boom. Total flight ~3.55s.
+// Flight timings (ms): rip open at center and pop through -> grand
+// entrance video (real limb motion) -> land with a boom and hero pop.
+// Total flight ~4.2s.
 const BURST_MS = 350;
-const ENTER_MS = 600;
-const CIRCLE_MS = 2100;
+const HERO_MS = 3000;
 const LAND_MS = 500;
 const EXIT_MS = 800;
+// If the hero video is not ready, wait this long past the burst before
+// skipping it and landing anyway (slow connections never stall the intro).
+const HERO_GRACE_MS = 1200;
 
 // Deterministic pseudo-random 0..1 so the mouth varies the same way each visit.
 const hash01 = (n: number) => {
@@ -33,12 +36,11 @@ const openFor = (i: number) => {
   return Math.min(0.5, Math.max(0.12, 0.12 + 0.38 * hash01(i) + 0.1 * len));
 };
 
-type Phase = "burst" | "enter" | "circle" | "land" | "talk" | "exit";
+type Phase = "burst" | "hero" | "land" | "talk" | "exit";
 
 const PHASE_CLASS: Record<Phase, string> = {
   burst: "is-bursting",
-  enter: "is-entering",
-  circle: "is-circling",
+  hero: "is-hero",
   land: "is-landing",
   talk: "is-talking",
   exit: "is-exiting",
@@ -122,6 +124,12 @@ export default function MascotIntro() {
     size: number;
   } | null>(null);
   const flightRef = useRef<HTMLDivElement>(null);
+  // Hero entrance video (real limb motion). Preloads from mount so it is
+  // ready by the time the burst ends; if it never becomes ready we skip
+  // it and land anyway (see HERO_GRACE_MS).
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const heroReadyRef = useRef(false);
+  const heroFailedRef = useRef(false);
   const posRef = useRef<FlightPos>({ x: 0, y: 0, scale: 0.45, rotate: 12, opacity: 0 });
   const phaseRef = useRef<Phase>("burst");
   const rafRef = useRef(0);
@@ -242,10 +250,12 @@ export default function MascotIntro() {
     return () => window.removeEventListener("keydown", onKey);
   }, [show, dismiss]);
 
-  // Flight sequence: burst through the page at the bottom-right corner,
-  // fly in, one full circle around the screen with superhero swoops,
-  // then land in the middle with a boom. Driven by rAF so the circle is
-  // a true circular path, not a CSS approximation.
+  // Flight sequence: rip open at the CENTER of the screen and pop
+  // through it (everyone can see it), then the grand entrance — a real
+  // video of him flying with his limbs moving — then land center with
+  // a boom and a heroic pop, and talk. Driven by rAF with a small phase
+  // state machine so the video beat waits for the clip to be ready
+  // (or skips it on slow connections).
   useEffect(() => {
     if (!show) return;
     if (reduced) {
@@ -261,105 +271,102 @@ export default function MascotIntro() {
     // Park him off-screen bottom-right before the first frame so he never
     // flashes at the landing spot. Rotate matches the burst start (16deg).
     applyPos({ x: g.vw + 80, y: g.vh + 80, scale: 0.45, rotate: 16, opacity: 0 });
-    // Pop-through point: bottom-right corner, on screen, where he bursts
-    // through the page before flying in.
-    const burstTL = {
-      x: g.vw - g.figW * 0.75,
-      y: g.vh - g.figH * 0.75,
-    };
+    // Pop-through point: the CENTER of the screen, where everyone can
+    // see him rip through. The rip is centered on the landing spot.
+    const burstTL = { x: g.landX, y: g.landY };
     // Cartoon rip: the jagged torn hole he rips through, centered on the
-    // burst point. It renders only during burst/enter and heals shut as
-    // he flies away, so the page is clean for reading afterwards.
+    // landing spot. It renders only during burst/hero and heals shut as
+    // the video takes over, so the page is clean for reading afterwards.
     const ripSize = g.figW * 1.7;
     setRipGeom({
       left: burstTL.x + g.figW / 2 - ripSize / 2,
       top: burstTL.y + g.figH / 2 - ripSize / 2,
       size: ripSize,
     });
-    const startTop = {
-      x: g.cx - (g.figW * g.circleScale) / 2,
-      y: g.landCY - g.R - (g.figH * g.circleScale) / 2,
+    let phase: Phase = "burst";
+    let phaseStart = performance.now();
+    const setPhaseBoth = (p: Phase, now: number) => {
+      phase = p;
+      phaseStart = now;
+      phaseRef.current = p;
+      setPhase(p);
+      const v = videoRef.current;
+      if (!v) return;
+      if (p === "hero") {
+        try {
+          v.currentTime = 0;
+        } catch {
+          // Ignore seek errors (metadata not loaded yet): play() still works.
+        }
+        v.play().catch(() => {});
+      } else {
+        v.pause();
+      }
     };
-    const T_BURST = BURST_MS;
-    const T_ENTER = T_BURST + ENTER_MS;
-    const T_CIRCLE = T_ENTER + CIRCLE_MS;
-    const T_LAND = T_CIRCLE + LAND_MS;
-    let lastPhase: Phase = "burst";
-    const t0 = performance.now();
+    const videoReady = () => {
+      const v = videoRef.current;
+      return heroReadyRef.current || (!!v && v.readyState >= 3);
+    };
     const tick = (now: number) => {
-      const t = now - t0;
-      let p: FlightPos;
-      let ph: Phase;
-      if (t < T_BURST) {
-        // Pop-through: he punches through the page and pops out at the
-        // corner, scaling up fast from a point with an overshoot settle.
-        const k = t / BURST_MS;
-        ph = "burst";
+      const elapsed = now - phaseStart;
+      let p: FlightPos | null = null;
+      if (phase === "burst") {
+        // Pop-through at center: he rips through the page and pops out
+        // big, scaling up fast from a point with an overshoot settle.
+        const k = Math.min(1, elapsed / BURST_MS);
         p = {
           x: burstTL.x,
           y: burstTL.y,
-          scale: 0.05 + (0.55 - 0.05) * easeOutBack(k),
-          rotate: lerp(16, 12, easeOutCubic(k)),
+          scale: 0.05 + (1.15 - 0.05) * easeOutBack(k),
+          rotate: lerp(16, 0, easeOutCubic(k)),
           opacity: Math.min(1, k * 2.5),
         };
-      } else if (t < T_ENTER) {
-        const k = easeOutCubic((t - T_BURST) / ENTER_MS);
-        ph = "enter";
+        if (k >= 1) {
+          if (videoReady() && !heroFailedRef.current) {
+            setPhaseBoth("hero", now);
+          } else if (
+            elapsed >= BURST_MS + HERO_GRACE_MS ||
+            heroFailedRef.current
+          ) {
+            // Video never became ready: skip the grand entrance and land.
+            setPhaseBoth("land", now);
+          } else {
+            // Hold the popped pose at center while the video buffers.
+            p = { x: burstTL.x, y: burstTL.y, scale: 1.12, rotate: 0, opacity: 1 };
+          }
+        }
+      } else if (phase === "hero") {
+        // Grand entrance: the video has the screen. Crossfade the flight
+        // wrapper out over the first 250ms (same pace as the video
+        // fading in) so there is never a frame with no mascot at all.
         p = {
-          x: lerp(burstTL.x, startTop.x, k),
-          y: lerp(burstTL.y, startTop.y, k),
-          scale: lerp(0.55, g.circleScale, k),
-          // End tilted +12deg, matching the bank at the top of the loop
-          // so there is no snap when the circle starts.
-          rotate: lerp(16, 12, k),
-          opacity: 1,
+          x: g.landX,
+          y: g.landY,
+          scale: 1,
+          rotate: 0,
+          opacity: Math.max(0, 1 - elapsed / 250),
         };
-      } else if (t < T_CIRCLE) {
-        const k = easeInOutQuad((t - T_ENTER) / CIRCLE_MS);
-        const theta = -Math.PI / 2 + k * Math.PI * 2;
-        ph = "circle";
-        // Superhero swoops: two up/down dives per loop and a breathing
-        // radius, so the circle feels like flying, not a carousel ride.
-        // All offsets are zero at k = 0 and k = 1, so the loop closes
-        // cleanly into the landing with no snap.
-        const swoop = Math.sin(k * Math.PI * 4) * 34;
-        const rPulse = 1 + 0.1 * Math.sin(k * Math.PI * 2);
-        const cxp = g.cx + g.R * rPulse * Math.cos(theta);
-        const cyp = g.landCY + g.R * rPulse * Math.sin(theta) + swoop;
+        if (elapsed >= HERO_MS) setPhaseBoth("land", now);
+      } else if (phase === "land") {
+        // Land center with a heroic pop: overshoot big, then settle.
+        const k = Math.min(1, elapsed / LAND_MS);
+        const s = 1.18 + (1 - 1.18) * easeOutBack(k);
         p = {
-          x: cxp - (g.figW * g.circleScale) / 2,
-          y: cyp - (g.figH * g.circleScale) / 2,
-          scale: g.circleScale * (1 + 0.05 * Math.sin(k * Math.PI * 4)),
-          // Bank into the turn: lean right while moving right (top of the
-          // loop), lean left while moving left (bottom).
-          rotate: -12 * Math.sin(theta),
-          opacity: 1,
+          x: g.landX,
+          y: g.landY,
+          scale: s,
+          rotate: 0,
+          opacity: Math.min(1, k * 3),
         };
-      } else if (t < T_LAND) {
-        const k = (t - T_CIRCLE) / LAND_MS;
-        ph = "land";
-        const y0 = g.landCY - g.R - (g.figH * g.circleScale) / 2;
-        const x0 = g.cx - (g.figW * g.circleScale) / 2;
-        p = {
-          x: lerp(x0, g.landX, easeInQuad(k)),
-          y: lerp(y0, g.landY, easeInQuad(k)),
-          scale: lerp(g.circleScale, 1, easeOutCubic(k)),
-          // Start banked +12deg (as at the end of the loop) and level out
-          // for the landing, so there is no snap when the loop ends.
-          rotate: lerp(12, 0, easeOutCubic(k)),
-          opacity: 1,
-        };
-      } else {
-        ph = "talk";
-        p = { x: g.landX, y: g.landY, scale: 1, rotate: 0, opacity: 1 };
+        if (k >= 1) {
+          phase = "talk";
+          phaseRef.current = "talk";
+          setPhase("talk");
+          p = { x: g.landX, y: g.landY, scale: 1, rotate: 0, opacity: 1 };
+        }
       }
-      if (ph !== lastPhase) {
-        lastPhase = ph;
-        phaseRef.current = ph;
-        setPhase(ph);
-      }
-      applyPos(p);
-      if (ph !== "talk") {
+      if (p) applyPos(p);
+      if (phase !== "talk") {
         rafRef.current = requestAnimationFrame(tick);
       }
     };
@@ -367,6 +374,8 @@ export default function MascotIntro() {
     return () => {
       cancelAnimationFrame(rafRef.current);
       setRipGeom(null);
+      const v = videoRef.current;
+      if (v) v.pause();
     };
   }, [show, reduced, applyPos]);
 
@@ -463,12 +472,13 @@ export default function MascotIntro() {
       <div className="mascot-intro-beam" aria-hidden />
       <div className="mascot-intro-rays" aria-hidden />
 
-      {/* Cartoon rip: he tears through the page surface at the burst
-          point, then the tear heals shut as he flies away. Only visible
-          during burst/enter; the page is completely normal afterwards. */}
-      {ripGeom && (phase === "burst" || phase === "enter") ? (
+      {/* Cartoon rip: he tears through the page surface at the center,
+          then the tear heals shut as the grand entrance takes over. Only
+          visible during burst/hero; the page is completely normal
+          afterwards. */}
+      {ripGeom && (phase === "burst" || phase === "hero") ? (
         <div
-          className={`mascot-intro-rip${phase === "enter" ? " is-healing" : ""}`}
+          className={`mascot-intro-rip${phase === "hero" ? " is-healing" : ""}`}
           aria-hidden
           style={{
             left: ripGeom.left,
@@ -487,7 +497,7 @@ export default function MascotIntro() {
             />
             <polygon
               points="148,100 147,113 139,122 138,138 126,146 116,159 100,154 85,155 73,147 60,140 54,127 52,113 36,100 38,83 47,70 59,59 75,56 87,53 100,50 112,56 130,49 137,63 153,70 150,87"
-              fill="#a3e635"
+              fill="#d9f99d"
             />
           </svg>
           <span className="mascot-intro-shred s1" aria-hidden />
@@ -496,6 +506,27 @@ export default function MascotIntro() {
           <span className="mascot-intro-shred s4" aria-hidden />
         </div>
       ) : null}
+
+      {/* Grand entrance video: real limb motion — he flies with his arms
+          pumping, legs kicking, cape flowing, straight at the camera.
+          Fullscreen during the hero phase only; the flight wrapper (the
+          one mascot) is hidden then, so exactly one mascot is ever on
+          screen. Muted so it can autoplay. */}
+      <video
+        ref={videoRef}
+        className={`mascot-intro-hero-video${phase === "hero" ? " is-visible" : ""}`}
+        src="/images/onit-mascot-hero.mp4"
+        muted
+        playsInline
+        preload="auto"
+        aria-hidden="true"
+        onCanPlay={() => {
+          heroReadyRef.current = true;
+        }}
+        onError={() => {
+          heroFailedRef.current = true;
+        }}
+      />
 
       <div ref={flightRef} className={`mascot-intro-flight ${phaseClass}`}>
         <div className="mascot-intro-aura" aria-hidden />
