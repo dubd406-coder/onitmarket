@@ -35,13 +35,14 @@ export default async function AppraisePage() {
               <strong>Instant estimate — always free.</strong>
             </li>
             <li>
-              <strong>Detailed appraisal — $5 per request.</strong> Sellers
-              pay before they list an item for sale; buyers pay when they
-              want a detailed check on something they are thinking of buying.
+              <strong>Detailed appraisal — free.</strong> A real person
+              reviews your item with comparable sales. Sellers get one
+              before they list; buyers get one before they buy.
             </li>
             <li>
-              <strong>Free when buying with ONIT Money.</strong> Pay the $5
-              up front and it is refunded when you check out with ONIT Money.
+              <strong>ONIT makes its money when the item sells.</strong>{" "}
+              Appraisals are free because they bring sellers and buyers
+              to the marketplace.
             </li>
           </ul>
         </div>

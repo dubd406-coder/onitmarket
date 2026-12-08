@@ -14,10 +14,12 @@ export const dynamic = "force-dynamic";
  * detailed appraisal.
  *
  * - Only the user who requested the appraisal can pay for it.
- * - Flat fee (default $5; see APPRAISAL_PRICE_CENTS). This is a
- *   platform payment — ONIT keeps the whole fee. It is NOT a
- *   marketplace sale: no platform fee, no seller payout, no
- *   Connect account needed.
+ * - Flat fee (default free; see APPRAISAL_PRICE_CENTS). When the
+ *   price is 0 the appraisal is marked paid right away with no
+ *   Stripe step at all. When a price is set, this is a platform
+ *   payment — ONIT keeps the whole fee. It is NOT a marketplace
+ *   sale: no platform fee, no seller payout, no Connect account
+ *   needed.
  * - Creates a Stripe Checkout Session and records its id on the
  *   appraisal row. The appraisal is ONLY marked paid when the
  *   webhook sees checkout.session.completed (metadata type
@@ -25,22 +27,13 @@ export const dynamic = "force-dynamic";
  * - Success/cancel go back to /appraise with a status param and
  *   the appraisal id, so the page can show the result and offer
  *   to pay again after a cancellation.
- * - Returns the Checkout URL to redirect to.
+ * - Returns the Checkout URL to redirect to, or { paid: true }
+ *   when the appraisal is free.
  */
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const stripe = getStripe();
-  if (!isStripeConfigured() || !stripe) {
-    return NextResponse.json(
-      {
-        error:
-          "Payments aren't connected yet. Add your Stripe keys (see SETUP.md) to enable paid appraisals.",
-      },
-      { status: 503 }
-    );
-  }
   if (!isSupabaseConfigured()) {
     return NextResponse.json(
       { error: "Supabase isn't connected yet." },
@@ -113,6 +106,33 @@ export async function POST(
   }
 
   const amountCents = getAppraisalPriceCents();
+
+  // Free appraisal — no Stripe step. Mark it paid right away.
+  if (amountCents === 0) {
+    const { error: markError } = await service
+      .from("appraisals")
+      .update({ paid: true })
+      .eq("id", appraisal.id);
+    if (markError) {
+      return NextResponse.json(
+        { error: markError.message ?? "Couldn't submit the appraisal." },
+        { status: 500 }
+      );
+    }
+    return NextResponse.json({ paid: true, appraisal_id: appraisal.id });
+  }
+
+  const stripe = getStripe();
+  if (!isStripeConfigured() || !stripe) {
+    return NextResponse.json(
+      {
+        error:
+          "Payments aren't connected yet. Add your Stripe keys (see SETUP.md) to enable paid appraisals.",
+      },
+      { status: 503 }
+    );
+  }
+
   const origin = new URL(request.url).origin;
   let session;
   try {

@@ -4,7 +4,11 @@ import {
   getServerSupabase,
   isSupabaseConfigured,
 } from "@/lib/supabase-server";
-import { estimateValue, type Condition } from "@/lib/appraisal";
+import {
+  estimateValue,
+  getAppraisalPriceCents,
+  type Condition,
+} from "@/lib/appraisal";
 
 /**
  * POST /api/appraisals — save a request for a detailed appraisal.
@@ -70,6 +74,12 @@ export async function POST(request: Request) {
 
   const estimate = estimateValue(category, condition);
 
+  // Detailed appraisals are free (price 0) — the request is
+  // submitted for review right away, no payment step. If a price
+  // is ever set again via APPRAISAL_PRICE_CENTS, paid stays false
+  // and the pay endpoint collects it.
+  const free = getAppraisalPriceCents() === 0;
+
   const supabase = await getServerSupabase();
   if (!supabase) {
     return NextResponse.json({ error: "Supabase isn't configured." }, { status: 503 });
@@ -88,6 +98,7 @@ export async function POST(request: Request) {
       estimate_low_cents: estimate.lowCents,
       estimate_high_cents: estimate.highCents,
       status: "pending",
+      paid: free,
     })
     .select("id")
     .single();
@@ -95,5 +106,5 @@ export async function POST(request: Request) {
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-  return NextResponse.json({ ok: true, id: data?.id ?? null });
+  return NextResponse.json({ ok: true, id: data?.id ?? null, paid: free });
 }

@@ -373,10 +373,11 @@ Deals as affiliate links only.
 
 Built and live: a seller can pay a flat fee to boost one of their
 own listings to the top of browse, search, and the homepage for a
-set number of days. **Default: $5 for 7 days.** Change it with env
-vars (no code change needed):
+set number of days. **Default: $2 for 7 days** — cheaper than
+anywhere else (Etsy starts at $1/day, Facebook boosts start around
+$5). Change it with env vars (no code change needed):
 
-- `PROMOTED_LISTING_PRICE_CENTS` — flat fee in cents (default 500).
+- `PROMOTED_LISTING_PRICE_CENTS` — flat fee in cents (default 200).
 - `PROMOTED_LISTING_DAYS` — days one purchase buys (default 7).
 
 How it works:
@@ -418,34 +419,34 @@ level, because sellers pay for visibility rather than eyeballs.
 AdSense/AdMob accounts are Derrick's (business info) when the time
 comes.
 
-## 12. Paid detailed appraisals
+## 12. Detailed appraisals (free)
 
-Built: the instant estimate on /appraise is always free. A detailed
-appraisal costs **$5 per request** (env `APPRAISAL_PRICE_CENTS`,
-default 500). Sellers pay before they list; buyers pay when they
-want a detailed check on something they are thinking of buying.
+Built: the instant estimate on /appraise is always free, and a
+detailed appraisal is **free** too (env `APPRAISAL_PRICE_CENTS`,
+default 0). ONIT makes its money when the item sells, so the
+appraisal is a lead-in: it brings sellers and buyers to the
+marketplace. Set the env var to charge again if that ever changes.
 
 How it works:
 
 - The user gets the instant estimate, then **Request a detailed
-  appraisal — $5** (signed in only) saves the request via
-  `POST /api/appraisals`, and **Pay $5** starts Stripe Checkout
-  (`POST /api/appraisals/[id]/pay`). Only the requester can pay.
-- This is a **platform payment** — ONIT keeps the whole fee. It is
-  NOT a marketplace sale: no platform fee, no seller payout.
-- The appraisal is only marked paid when the webhook sees
-  `checkout.session.completed` (metadata `type: "appraisal"`) — it
-  sets `appraisals.paid` and records the session id. A failed or
-  expired session never marks anything paid, and the request stays
-  payable. No new webhook event is needed.
+  appraisal — free** (signed in only) saves the request via
+  `POST /api/appraisals` and submits it for review right away —
+  no payment step. The `paid` flag is set true on creation when
+  the price is 0.
+- If a price is ever set again, `POST /api/appraisals/[id]/pay`
+  collects it: this is a **platform payment** — ONIT keeps the
+  whole fee. It is NOT a marketplace sale: no platform fee, no
+  seller payout. Only the requester can pay.
+- When a price is set, the appraisal is only marked paid when the
+  webhook sees `checkout.session.completed` (metadata `type:
+  "appraisal"`) — it sets `appraisals.paid` and records the session
+  id. A failed or expired session never marks anything paid, and
+  the request stays payable. No new webhook event is needed.
 - A buyer appraisal from a listing page is tied to that listing
-  (`?listing=<id>` → `listing_id`), so the future ONIT Money
-  refund can match it.
-- **Free when buying with ONIT Money:** the buyer pays the $5 up
-  front and it is refunded when they check out with ONIT Money.
-  The wallet isn't built yet, so no refund is issued today — there
-  is a clearly-marked TODO hook in `app/checkout/success/page.tsx`
-  for the refund. The policy is stated on /appraise.
+  (`?listing=<id>` → `listing_id`).
+- The old ONIT Money refund hook for the $5 fee is gone — there is
+  nothing to refund now that appraisals are free.
 
 Database: run `supabase/migrations/009_appraisals_paid.sql` in the
 Supabase SQL Editor (it adds `paid` and `stripe_session_id` to the
@@ -461,8 +462,9 @@ by default — cheap; set `OPENAI_MODEL=gpt-4o` for better vision
 accuracy on photo appraisals).
 
 What it costs: pennies per call — a few cents at most for an
-appraisal or a description. The $5 detailed-appraisal fee covers it
-many times over.
+appraisal or a description. Detailed appraisals are free to the
+user, and the AI cost is a fraction of a cent, so ONIT covers it
+easily out of the platform fee when the item sells.
 
 How to switch it on:
 

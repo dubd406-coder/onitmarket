@@ -20,8 +20,8 @@ import { aiAvailable, chatCompletion } from "@/lib/ai";
  *
  * Hard rule: never state any fee, markup, commission, or
  * revenue-share percentage anywhere in a reply. "Low fees" with
- * no number only. The $5 promoted-listing and $5 detailed
- * appraisal prices are public dollar amounts and are fine.
+ * no number only. The $2 promoted-listing price is a public
+ * dollar amount and is fine; detailed appraisals are free.
  */
 
 interface ChatMessage {
@@ -139,7 +139,7 @@ function appraisalReply(categorySlug: string, condition: Condition): Reply {
     reply:
       `Here's a rough guide for a ${conditionLabel.toLowerCase()} ${label} item: about ${formatDollars(est.lowCents)}–${formatDollars(est.highCents)}. ` +
       `This is an estimate guide only, not a guaranteed price — the exact brand, model, and condition move it a lot.${factor} ` +
-      `For a closer look, try the full estimator or request a detailed appraisal for $5.`,
+      `For a closer look, try the full estimator or request a free detailed appraisal.`,
     links: [APPRAISE_LINK],
   };
 }
@@ -294,11 +294,11 @@ function matchRule(text: string, historyText: string): Reply | null {
     };
   }
 
-  // Promoted listings ($5 / 7 days — a public dollar amount).
+  // Promoted listings ($2 / 7 days — a public dollar amount).
   if (lower.includes("promot") || lower.includes("boost")) {
     return {
       reply:
-        "You can boost a listing to the top of browse, search, and the homepage for 7 days for $5. It's clearly marked Promoted so buyers always know.",
+        "You can boost a listing to the top of browse, search, and the homepage for 7 days for $2. It's clearly marked Promoted so buyers always know.",
       links: [{ label: "Go to your dashboard", href: "/dashboard" }],
     };
   }
@@ -325,7 +325,7 @@ function matchRule(text: string, historyText: string): Reply | null {
   if (lower.includes("detailed appraisal") || lower.includes("expert appraisal")) {
     return {
       reply:
-        "A detailed appraisal is $5 — a real person reviews your item with comparable sales. The instant estimate is always free.",
+        "A detailed appraisal is free — a real person reviews your item with comparable sales. The instant estimate is always free too.",
       links: [APPRAISE_LINK],
     };
   }

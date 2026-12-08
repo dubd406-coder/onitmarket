@@ -135,16 +135,15 @@ export function estimateValue(
 }
 
 /**
- * Flat fee for a detailed appraisal, in cents. Default: 500 ($5).
- * Read server-side by POST /api/appraisals/[id]/pay — the instant
- * estimate is always free. Set APPRAISAL_PRICE_CENTS in env to
- * change it (see .env.local.example); there is no other price in
- * the code. (This module is also bundled for the browser, where
- * the env var is unset and the default applies — the form only
- * ever shows the "$5" UI text, never this value.)
+ * Flat fee for a detailed appraisal, in cents. Default: 0 (free).
+ * Detailed appraisals are free — ONIT makes its money when the item
+ * sells (the platform fee on the sale). Set APPRAISAL_PRICE_CENTS in
+ * env to charge again (see .env.local.example); there is no other
+ * price in the code. (This module is also bundled for the browser,
+ * where the env var is unset and the default applies.)
  */
 export function getAppraisalPriceCents(): number {
   const raw = Number(process.env.APPRAISAL_PRICE_CENTS);
-  if (Number.isFinite(raw) && raw > 0) return Math.round(raw);
-  return 500;
+  if (Number.isFinite(raw) && raw >= 0) return Math.round(raw);
+  return 0;
 }

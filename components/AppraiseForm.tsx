@@ -43,7 +43,8 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
   const [savedAppraisalId, setSavedAppraisalId] = useState<string | null>(
     returnPayment === "cancelled" && returnAppraisalId ? returnAppraisalId : null
   );
-  const [payState, setPayState] = useState<"idle" | "paying" | "error">("idle");
+  const [savedPaid, setSavedPaid] = useState(false);
+  const [payState, setPayState] = useState<"idle" | "paying" | "done" | "error">("idle");
   const [payError, setPayError] = useState("");
   const [aiState, setAiState] = useState<
     "idle" | "loading" | "done" | "unavailable" | "error"
@@ -94,6 +95,7 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setSavedAppraisalId(data.id ?? null);
+      setSavedPaid(data.paid === true);
       setRequestState("saved");
     } else {
       setRequestError(data.error ?? "Something went wrong. Please try again.");
@@ -110,6 +112,10 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.url) {
       window.location.href = data.url as string;
+    } else if (res.ok && data.paid === true) {
+      // Free appraisal — submitted for review, no checkout.
+      setSavedPaid(true);
+      setPayState("done");
     } else {
       setPayError(data.error ?? "Something went wrong. Please try again.");
       setPayState("error");
@@ -172,19 +178,21 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
       {returnPayment === "cancelled" && (
         <div className="card">
           <p style={{ marginTop: 0 }}>
-            Payment cancelled — your request is saved. You can pay the $5
-            any time.
+            Payment cancelled — your request is saved. Detailed appraisals
+            are free now, so you can submit it without paying.
           </p>
           {returnAppraisalId && (
             <button
               className="btn dark"
               type="button"
               onClick={() => onPay(returnAppraisalId)}
-              disabled={payState === "paying"}
+              disabled={payState === "paying" || payState === "done"}
             >
               {payState === "paying"
-                ? "Starting checkout…"
-                : "Pay $5 for your detailed appraisal"}
+                ? "Submitting…"
+                : payState === "done"
+                  ? "Submitted ✓"
+                  : "Submit for free"}
             </button>
           )}
           {payState === "error" && payError && (
@@ -369,30 +377,34 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
                   ? "Request saved ✓"
                   : requestState === "saving"
                     ? "Saving…"
-                    : "Request a detailed appraisal — $5"}
+                    : "Request a detailed appraisal — free"}
               </button>
             ) : (
               <Link className="btn ghost" href="/auth/sign-in">
-                Sign in to request a detailed appraisal ($5)
+                Sign in to request a detailed appraisal (free)
               </Link>
             )}
           </div>
           {requestState === "saved" && (
             <p className="form-ok" style={{ marginTop: 12 }}>
-              Request saved. Pay $5 to send it for review.
+              {savedPaid
+                ? "Request saved and submitted for review — it's free. We'll get back to you."
+                : "Request saved. Submit it for review below."}
             </p>
           )}
-          {requestState === "saved" && savedAppraisalId && (
+          {requestState === "saved" && savedAppraisalId && !savedPaid && (
             <div style={{ marginTop: 16 }}>
               <button
                 className="btn dark"
                 type="button"
                 onClick={() => onPay(savedAppraisalId)}
-                disabled={payState === "paying"}
+                disabled={payState === "paying" || payState === "done"}
               >
                 {payState === "paying"
-                  ? "Starting checkout…"
-                  : "Pay $5 for your detailed appraisal"}
+                  ? "Submitting…"
+                  : payState === "done"
+                    ? "Submitted ✓"
+                    : "Submit for free"}
               </button>
               {payState === "error" && payError && (
                 <p className="form-error" style={{ marginTop: 12 }}>

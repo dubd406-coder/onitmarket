@@ -43,13 +43,11 @@ export default async function CheckoutSuccessPage({
     }
   }
 
-  // TODO (ONIT Money refund): when the ONIT Money wallet exists, if
-  // this order was paid with ONIT Money, refund the $5 detailed
-  // appraisal fee for any paid appraisal this buyer made for this
-  // listing (appraisals where listing_id = order.listing_id,
-  // user_id = order.buyer_id, paid = true). The wallet isn't built
-  // yet, so no refund is issued today — the policy is stated on
-  // /appraise. Do not invent wallet code here.
+  // NOTE (was ONIT Money refund): detailed appraisals used to cost $5
+  // and the plan was to refund the fee when the buyer checked out
+  // with ONIT Money. Appraisals are free now, so there is nothing to
+  // refund. The wallet isn't built yet — do not invent wallet code
+  // here.
   return (
     <section className="section white">
       <div className="wrap">

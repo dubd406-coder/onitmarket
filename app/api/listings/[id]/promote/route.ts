@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
  *
  * - Only the listing's owner can promote it, and only while the
  *   listing is active.
- * - Flat fee (default $5 for 7 days; see PROMOTED_LISTING_PRICE_CENTS
+ * - Flat fee (default $2 for 7 days; see PROMOTED_LISTING_PRICE_CENTS
  *   / PROMOTED_LISTING_DAYS). This is a platform payment — ONIT keeps
  *   the whole fee. It is NOT a marketplace sale: no platform fee,
  *   no seller payout, no Connect account needed.

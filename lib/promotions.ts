@@ -12,17 +12,17 @@
  * replacing it.
  *
  * Environment variables (see .env.local.example):
- *   PROMOTED_LISTING_PRICE_CENTS  Flat fee, in cents. Default 500 ($5).
+ *   PROMOTED_LISTING_PRICE_CENTS  Flat fee, in cents. Default 200 ($2).
  *   PROMOTED_LISTING_DAYS         Days one purchase buys. Default 7.
  */
 
 import type { Listing } from "./types";
 
-/** Flat promotion fee, in cents. Default: 500 ($5). */
+/** Flat promotion fee, in cents. Default: 200 ($2). */
 export function getPromotionPriceCents(): number {
   const raw = Number(process.env.PROMOTED_LISTING_PRICE_CENTS);
   if (Number.isFinite(raw) && raw > 0) return Math.round(raw);
-  return 500;
+  return 200;
 }
 
 /** Days one promotion purchase buys. Default: 7. */
