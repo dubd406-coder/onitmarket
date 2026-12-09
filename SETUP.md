@@ -33,6 +33,15 @@ messages you need a free Supabase project. This guide walks through it.
    (Phase 5C: promoted listings — `promotions` table +
    `promoted_until` on `listings`). Run it **after**
    `005_categories.sql`.
+8. Then do the same with `supabase/migrations/007_categories.sql`,
+   `008_appraisals.sql`, `009_appraisals_paid.sql`, and
+   `010_delivery.sql`, in order.
+9. Then do the same with `supabase/migrations/011_multi_type_bids.sql`
+   (multi-type bidding — sellers choose whether they accept money,
+   item, work, or combo bids; job auctions; seller-picks-winner for
+   mixed auctions; `combo` offers). Run it **after** `010_delivery.sql`.
+   Until it is run, the site keeps working exactly as before —
+   every listing takes money bids only.
 6. Together they create:
    - Tables: `profiles`, `categories` (seeded with 8 categories),
      `listings`, `listing_photos`, `offers`, `messages`, `waitlist`.

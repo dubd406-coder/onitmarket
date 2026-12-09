@@ -231,6 +231,15 @@ export default async function DashboardPage({
                       : "—"}
                   </td>
                   <td>
+                    {l.awaiting_seller_choice && (
+                      <Link
+                        className="btn small"
+                        href={`/listings/${l.id}`}
+                        style={{ marginRight: 8 }}
+                      >
+                        Pick a winner 🏆
+                      </Link>
+                    )}
                     <Link className="btn ghost small" href={`/listings/${l.id}/edit`}>
                       Edit
                     </Link>{" "}

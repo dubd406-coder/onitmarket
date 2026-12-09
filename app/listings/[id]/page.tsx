@@ -13,10 +13,15 @@ import {
   typePill,
 } from "@/lib/demo-data";
 import {
+  bidSummary,
   currentBidCents,
   getAuctionState,
+  isJobAuction,
+  isMixedAuction,
+  lowestJobBid,
   minNextBidCents,
   topBid,
+  topCashBid,
   tradeStatusLabel,
   tradeTypeLabel,
 } from "@/lib/auction";
@@ -27,6 +32,8 @@ import MessageBox from "@/components/MessageBox";
 import Countdown from "@/components/Countdown";
 import BidForm from "@/components/BidForm";
 import BidHistory from "@/components/BidHistory";
+import AcceptedOfferBadges from "@/components/AcceptedOfferBadges";
+import AuctionWinnerPicker from "@/components/AuctionWinnerPicker";
 import TradeForm from "@/components/TradeForm";
 import TradeActions from "@/components/TradeActions";
 import PayNowButton from "@/components/PayNowButton";
@@ -57,7 +64,7 @@ async function getListing(id: string): Promise<Listing | null> {
   return retry.data as unknown as Listing;
 }
 
-async function getBids(listingId: string): Promise<Bid[]> {
+async function getBids(listingId: string, job = false): Promise<Bid[]> {
   if (listingId.startsWith("demo-")) {
     return DEMO_BIDS[listingId] ?? [];
   }
@@ -68,7 +75,8 @@ async function getBids(listingId: string): Promise<Bid[]> {
     .from("bids")
     .select("*, bidder:profiles(*)")
     .eq("listing_id", listingId)
-    .order("amount_cents", { ascending: false })
+    // Job auctions: lowest quote first. Everything else: top cash first.
+    .order("amount_cents", { ascending: job })
     .limit(50);
   return (data ?? []) as unknown as Bid[];
 }
@@ -105,7 +113,7 @@ export default async function ListingDetailPage({
   const promoted = isPromoted(listing);
   const isDemo = listing.id.startsWith("demo-");
 
-  const bids = await getBids(listing.id);
+  const bids = await getBids(listing.id, listing.listing_kind === "job");
   const trades = await getTrades(listing.id);
 
   // First view after the clock runs out closes the auction (winner
@@ -165,9 +173,27 @@ export default async function ListingDetailPage({
   const auctionState = isAuction
     ? getAuctionState(listing.auction_starts_at, listing.auction_ends_at)
     : null;
+  const isJob = isAuction && isJobAuction(listing);
+  const mixed = isAuction && isMixedAuction(listing);
   const currentBid = isAuction ? currentBidCents(listing, bids) : null;
-  const top = isAuction ? topBid(bids) : null;
-  const amTopBidder = !!user && top?.bidder_id === user.id;
+  // Cash ladder for money bids; lowest quote for job auctions.
+  const topCash = isAuction ? topCashBid(bids) : null;
+  const lowestQuote = isJob ? lowestJobBid(bids) : null;
+  // The bid that won (set at finalization / by the seller's pick);
+  // fall back to the top bid for auctions finalized before
+  // migration 011 recorded the winning bid.
+  let winningBid: Bid | null = null;
+  if (isAuction) {
+    if (listing.winning_bid_id) {
+      winningBid =
+        bids.find((b) => b.id === listing.winning_bid_id) ?? null;
+    }
+    if (!winningBid && listing.auction_winner_id) {
+      winningBid = topBid(bids);
+    }
+  }
+  const amTopBidder = !!user && !isJob && topCash?.bidder_id === user.id;
+  const amLowestQuote = !!user && isJob && lowestQuote?.bidder_id === user.id;
   const myTrade =
     trades.find(
       (t) => user && t.proposer_id === user.id && t.status === "proposed"
@@ -189,7 +215,13 @@ export default async function ListingDetailPage({
     );
   }
   const winnerName =
-    listing.winner?.username ?? top?.bidder?.username ?? "the winner";
+    listing.winner?.username ??
+    winningBid?.bidder?.username ??
+    topCash?.bidder?.username ??
+    "the winner";
+  // Does the winning bid involve a card payment? Money wins and combo
+  // wins pay the cash part; item/work wins are arranged with the seller.
+  const winnerPaysByCard = !!winningBid && winningBid.amount_cents > 0;
 
   return (
     <section className="section white">
@@ -224,7 +256,14 @@ export default async function ListingDetailPage({
 
             <div style={{ marginTop: 24 }}>
               <span className="pill">{typePill(listing)}</span>{" "}
-              {promoted && <span className="pill promoted">⭐ Promoted</span>}
+              {promoted && <span className="pill promoted">⭐ Promoted</span>}{" "}
+              <AcceptedOfferBadges listing={listing} prefix />
+              {isJob && (
+                <p className="muted" style={{ marginTop: 12 }}>
+                  🔨 This is a job auction — workers bid their price to do
+                  the work, and the poster picks the worker when it ends.
+                </p>
+              )}
               <h2 style={{ marginTop: 12 }}>{listing.title}</h2>
               <p className="muted">{listing.description}</p>
               <div className="meta-row">
@@ -257,8 +296,10 @@ export default async function ListingDetailPage({
 
             {isAuction && bids.length > 0 && (
               <div style={{ marginTop: 24 }}>
-                <h3>Bid history ({bids.length})</h3>
-                <BidHistory bids={bids} />
+                <h3>
+                  {isJob ? "Quotes" : "Bid history"} ({bids.length})
+                </h3>
+                <BidHistory bids={bids} listing={listing} />
               </div>
             )}
 
@@ -432,15 +473,35 @@ export default async function ListingDetailPage({
                 {auctionState === "live" && listing.auction_ends_at && (
                   <>
                     <Countdown endsAt={listing.auction_ends_at} />
-                    <p style={{ marginTop: 8 }}>
-                      Current bid:{" "}
-                      <strong>
-                        {currentBid !== null ? formatPrice(currentBid) : "No bids yet"}
-                      </strong>{" "}
-                      · {bids.length} {bids.length === 1 ? "bid" : "bids"}
-                    </p>
+                    {isJob ? (
+                      <p style={{ marginTop: 8 }}>
+                        Lowest quote:{" "}
+                        <strong>
+                          {lowestQuote
+                            ? formatPrice(lowestQuote.amount_cents)
+                            : "No quotes yet"}
+                        </strong>{" "}
+                        · {bids.length} {bids.length === 1 ? "quote" : "quotes"}
+                      </p>
+                    ) : (
+                      <p style={{ marginTop: 8 }}>
+                        Current bid:{" "}
+                        <strong>
+                          {topCash
+                            ? formatPrice(topCash.amount_cents)
+                            : currentBid !== null
+                              ? formatPrice(currentBid)
+                              : "No bids yet"}
+                        </strong>{" "}
+                        · {bids.length} {bids.length === 1 ? "bid" : "bids"}
+                        {mixed && bids.length > 0 && " (cash, items, and work)"}
+                      </p>
+                    )}
                     {amTopBidder && (
                       <p className="form-ok">🎉 You&apos;re the top bidder right now.</p>
+                    )}
+                    {amLowestQuote && (
+                      <p className="form-ok">🎉 You have the lowest quote right now.</p>
                     )}
                     {isOwner ? (
                       <p className="muted">This is your auction.</p>
@@ -458,58 +519,85 @@ export default async function ListingDetailPage({
                 )}
                 {auctionState === "ended" && (
                   <>
-                    {top ? (
-                      <p className="form-ok" style={{ fontSize: 15 }}>
-                        🏆 Auction ended — won by @{winnerName} with{" "}
-                        {formatPrice(top.amount_cents)}.
-                      </p>
+                    {listing.awaiting_seller_choice ? (
+                      isOwner ? (
+                        <>
+                          <p className="form-ok" style={{ fontSize: 15 }}>
+                            🏆 Auction ended — pick the winning bid below.
+                          </p>
+                          {!isDemo && (
+                            <AuctionWinnerPicker listing={listing} bids={bids} />
+                          )}
+                        </>
+                      ) : (
+                        <p className="muted">
+                          This auction ended — the seller is choosing the
+                          winning bid. You&apos;ll be notified if you win.
+                        </p>
+                      )
+                    ) : winningBid ? (
+                      <>
+                        <p className="form-ok" style={{ fontSize: 15 }}>
+                          🏆 Auction ended — won by @{winnerName} with{" "}
+                          {bidSummary(winningBid, formatPrice)}.
+                        </p>
+                        {user && winningBid.bidder_id === user.id && (
+                          <>
+                            {winnerPaysByCard ? (
+                              <>
+                                <p className="form-ok" style={{ fontSize: 15 }}>
+                                  You won! Pay for your item below, then message the
+                                  seller to arrange pickup or shipping.
+                                </p>
+                                {myOrder ? (
+                                  myOrder.status === "pending" ? (
+                                    <p className="muted">
+                                      Payment in progress —{" "}
+                                      <Link href={`/orders/${myOrder.id}`} style={{ fontWeight: 800, textDecoration: "underline" }}>
+                                        view your order
+                                      </Link>
+                                      .
+                                    </p>
+                                  ) : (
+                                    <p className="form-ok">
+                                      Paid ✓ —{" "}
+                                      <Link href={`/orders/${myOrder.id}`} style={{ fontWeight: 800, textDecoration: "underline" }}>
+                                        view your order
+                                      </Link>
+                                      .
+                                    </p>
+                                  )
+                                ) : !isStripeConfigured() ? (
+                                  <p className="muted">
+                                    Payments aren&apos;t connected yet — card checkout
+                                    will be available once Stripe is set up.
+                                  </p>
+                                ) : listing.seller?.stripe_onboarding_complete ? (
+                                  <PayNowButton
+                                    listingId={listing.id}
+                                    label={`Pay now — ${formatPrice(winningBid.amount_cents)}`}
+                                  />
+                                ) : (
+                                  <p className="muted">
+                                    The seller hasn&apos;t set up payments yet, so
+                                    card checkout isn&apos;t available. Message them
+                                    to arrange another way to pay.
+                                  </p>
+                                )}
+                              </>
+                            ) : (
+                              <p className="form-ok" style={{ fontSize: 15 }}>
+                                You won with {bidSummary(winningBid, formatPrice)}!
+                                Message the seller to arrange the swap.
+                              </p>
+                            )}
+                          </>
+                        )}
+                      </>
                     ) : (
                       <p className="muted">
                         This auction ended with no bids.
                       </p>
-                    )}
-                    {user && top?.bidder_id === user.id && (
-                      <>
-                        <p className="form-ok" style={{ fontSize: 15 }}>
-                          You won! Pay for your item below, then message the
-                          seller to arrange pickup or shipping.
-                        </p>
-                        {myOrder ? (
-                          myOrder.status === "pending" ? (
-                            <p className="muted">
-                              Payment in progress —{" "}
-                              <Link href={`/orders/${myOrder.id}`} style={{ fontWeight: 800, textDecoration: "underline" }}>
-                                view your order
-                              </Link>
-                              .
-                            </p>
-                          ) : (
-                            <p className="form-ok">
-                              Paid ✓ —{" "}
-                              <Link href={`/orders/${myOrder.id}`} style={{ fontWeight: 800, textDecoration: "underline" }}>
-                                view your order
-                              </Link>
-                              .
-                            </p>
-                          )
-                        ) : !isStripeConfigured() ? (
-                          <p className="muted">
-                            Payments aren&apos;t connected yet — card checkout
-                            will be available once Stripe is set up.
-                          </p>
-                        ) : listing.seller?.stripe_onboarding_complete ? (
-                          <PayNowButton
-                            listingId={listing.id}
-                            label={`Pay now — ${formatPrice(top.amount_cents)}`}
-                          />
-                        ) : (
-                          <p className="muted">
-                            The seller hasn&apos;t set up payments yet, so
-                            card checkout isn&apos;t available. Message them
-                            to arrange another way to pay.
-                          </p>
-                        )}
-                      </>
                     )}
                   </>
                 )}

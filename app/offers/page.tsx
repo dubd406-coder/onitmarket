@@ -71,7 +71,13 @@ export default async function OffersPage() {
   const counters = (countersToMe ?? []) as unknown as TradeProposal[];
 
   function offerAmount(o: Offer): string {
-    if (o.amount_cents !== null) return formatPrice(o.amount_cents);
+    if (o.amount_cents !== null) {
+      // A combo offer is cash plus an item or work — show the cash
+      // part and say so.
+      return o.offer_type === "combo"
+        ? `${formatPrice(o.amount_cents)} + item/work`
+        : formatPrice(o.amount_cents);
+    }
     return o.offer_type === "trade" ? "Trade offer" : "Work offer";
   }
 

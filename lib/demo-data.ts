@@ -88,6 +88,8 @@ export const DEMO_LISTINGS: Listing[] = [
     auction_ends_at: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),
     current_bid_cents: 7200,
     auction_winner_id: null,
+    // Demo of multi-type bidding: this seller takes money, items, or work.
+    accepted_offer_types: ["money", "item", "work"],
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
     category: DEMO_CATEGORIES[2],
@@ -230,14 +232,27 @@ export const DEMO_BIDS: Record<string, Bid[]> = {
       listing_id: "demo-2",
       bidder_id: "demo-user-5",
       amount_cents: 7200,
+      bid_type: "money",
       created_at: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
       bidder: DEMO_PROFILE("demo-user-5", "demo-collector", "Demo Collector"),
+    },
+    {
+      id: "demo-bid-1b",
+      listing_id: "demo-2",
+      bidder_id: "demo-user-4",
+      amount_cents: 0,
+      bid_type: "item",
+      item_title: "Vintage toolbox, full of tools",
+      item_description: "Old but solid — every drawer works.",
+      created_at: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
+      bidder: DEMO_PROFILE("demo-user-4", "demo-bidder", "Demo Bidder"),
     },
     {
       id: "demo-bid-1",
       listing_id: "demo-2",
       bidder_id: "demo-user-4",
       amount_cents: 6500,
+      bid_type: "money",
       created_at: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
       bidder: DEMO_PROFILE("demo-user-4", "demo-bidder", "Demo Bidder"),
     },
@@ -350,6 +365,13 @@ export function priceLabel(listing: Listing): string {
   if (listing.listing_type === "trade") return "Trade";
   if (listing.listing_type === "work") return "Exchange";
   if (listing.listing_type === "auction") {
+    // A job auction is work that needs doing: the price is the
+    // poster's budget (when they set one).
+    if ((listing.listing_kind ?? "item") === "job") {
+      if (listing.price_cents !== null && listing.price_cents !== undefined)
+        return `Budget ${formatPrice(listing.price_cents)}`;
+      return "Bid to do this job";
+    }
     const current =
       listing.current_bid_cents !== null && listing.current_bid_cents !== undefined
         ? listing.current_bid_cents
@@ -366,7 +388,9 @@ export function typePill(listing: Listing): string {
     case "sale":
       return "BUY NOW";
     case "auction":
-      return "TIMED AUCTION";
+      return (listing.listing_kind ?? "item") === "job"
+        ? "JOB AUCTION"
+        : "TIMED AUCTION";
     case "trade":
       return "TRADE WANTED";
     case "work":

@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { getBrowserSupabase } from "@/lib/supabase-client";
-import type { Category, Listing, ListingFormValues } from "@/lib/types";
+import { isMissingColumnError } from "@/lib/auction";
+import type { Category, Listing, ListingFormValues, OfferKind } from "@/lib/types";
 
 const EMPTY: ListingFormValues = {
   title: "",
@@ -18,7 +19,15 @@ const EMPTY: ListingFormValues = {
   trade_wanted: "",
   auction_starts_at: "",
   auction_ends_at: "",
+  accepted_offer_types: ["money"],
+  listing_kind: "item",
 };
+
+const OFFER_KIND_OPTIONS: { kind: OfferKind; label: string; hint: string }[] = [
+  { kind: "money", label: "💵 Money", hint: "cash bids / buy now" },
+  { kind: "item", label: "🔄 Item", hint: "bidders offer something in trade" },
+  { kind: "work", label: "🔨 Work", hint: "bidders offer labor or a service" },
+];
 
 export default function ListingForm({
   categories,
@@ -50,6 +59,12 @@ export default function ListingForm({
           auction_ends_at: existing.auction_ends_at
             ? existing.auction_ends_at.slice(0, 16)
             : "",
+          accepted_offer_types:
+            existing.accepted_offer_types &&
+            existing.accepted_offer_types.length > 0
+              ? existing.accepted_offer_types
+              : ["money"],
+          listing_kind: existing.listing_kind ?? "item",
         }
       : EMPTY
   );
@@ -122,6 +137,24 @@ export default function ListingForm({
         ? null
         : Math.round(parseFloat(values.price) * 100);
 
+    const isJobAuction =
+      values.listing_type === "auction" && values.listing_kind === "job";
+    const acceptedTypes =
+      values.listing_type === "sale" || values.listing_type === "auction"
+        ? isJobAuction
+          ? (["work"] as OfferKind[])
+          : values.accepted_offer_types
+        : (["money"] as OfferKind[]);
+    if (
+      (values.listing_type === "sale" || values.listing_type === "auction") &&
+      !isJobAuction &&
+      acceptedTypes.length === 0
+    ) {
+      setError("Pick at least one thing you'll accept — money, an item, or work.");
+      setSaving(false);
+      return;
+    }
+
     const payload = {
       title: values.title.trim(),
       description: values.description.trim() || null,
@@ -142,26 +175,46 @@ export default function ListingForm({
           ? new Date(values.auction_ends_at).toISOString()
           : null,
       status: "active" as const,
+      // Multi-type bidding (migration 011). If the migration hasn't
+      // run yet these columns don't exist — the save below retries
+      // without them and the listing just takes money, like before.
+      accepted_offer_types: acceptedTypes,
+      listing_kind: isJobAuction ? ("job" as const) : ("item" as const),
+    };
+
+    // Save once, with the new columns; if the database doesn't have
+    // them yet (migration 011 not run), save again without them.
+    const saveListing = async (
+      data: typeof payload
+    ): Promise<{ listingId?: string; error?: unknown }> => {
+      if (existing) {
+        const { error } = await supabase
+          .from("listings")
+          .update(data)
+          .eq("id", existing.id);
+        if (error) return { error };
+        return { listingId: existing.id };
+      }
+      const { data: row, error } = await supabase
+        .from("listings")
+        .insert({ ...data, seller_id: user.id })
+        .select("id")
+        .single();
+      if (error) return { error };
+      return { listingId: row.id };
     };
 
     try {
       let listingId = existing?.id;
 
-      if (existing) {
-        const { error } = await supabase
-          .from("listings")
-          .update(payload)
-          .eq("id", existing.id);
-        if (error) throw error;
-      } else {
-        const { data, error } = await supabase
-          .from("listings")
-          .insert({ ...payload, seller_id: user.id })
-          .select("id")
-          .single();
-        if (error) throw error;
-        listingId = data.id;
+      let saved = await saveListing(payload);
+      if (saved.error && isMissingColumnError(saved.error)) {
+        const { accepted_offer_types: _a, listing_kind: _k, ...legacy } =
+          payload;
+        saved = await saveListing(legacy as typeof payload);
       }
+      if (saved.error) throw saved.error;
+      listingId = saved.listingId;
 
       // Upload photos to the listing-photos bucket.
       if (files && files.length > 0 && listingId) {
@@ -285,21 +338,108 @@ export default function ListingForm({
 
       {!isTradeOrWork && (
         <label>
-          {values.listing_type === "auction" ? "Starting bid (USD)" : "Price (USD)"}
+          {values.listing_type === "auction"
+            ? values.listing_kind === "job"
+              ? "Your budget (USD, optional) — the most you'll pay for the job"
+              : "Starting bid (USD)"
+            : "Price (USD)"}
           <input
             type="number"
             min="0"
             step="0.01"
             value={values.price}
             onChange={(e) => set("price", e.target.value)}
-            placeholder="85.00"
-            required={values.listing_type !== "trade"}
+            placeholder={
+              values.listing_type === "auction" && values.listing_kind === "job"
+                ? "Leave blank for no budget"
+                : "85.00"
+            }
+            required={
+              values.listing_type === "sale" ||
+              (values.listing_type === "auction" && values.listing_kind !== "job")
+            }
           />
         </label>
       )}
 
+      {(values.listing_type === "sale" || values.listing_type === "auction") &&
+        values.listing_kind !== "job" && (
+          <div>
+            <span style={{ fontWeight: 700, fontSize: 14 }}>
+              What will you accept?
+            </span>
+            <p className="muted" style={{ fontSize: 13, margin: "4px 0 8px" }}>
+              Bidders see this on your listing before they bid. Pick all that
+              apply — a bid can mix them, like cash plus an item.
+            </p>
+            <div className="check-row">
+              {OFFER_KIND_OPTIONS.map((opt) => {
+                const checked = values.accepted_offer_types.includes(opt.kind);
+                return (
+                  <label key={opt.kind}>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) => {
+                        const next = e.target.checked
+                          ? [...values.accepted_offer_types, opt.kind]
+                          : values.accepted_offer_types.filter(
+                              (k) => k !== opt.kind
+                            );
+                        set("accepted_offer_types", next);
+                      }}
+                    />
+                    {opt.label} — {opt.hint}
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
       {values.listing_type === "auction" && (
         <>
+          <div>
+            <span style={{ fontWeight: 700, fontSize: 14 }}>
+              What kind of auction is this?
+            </span>
+            <div className="check-row" style={{ marginTop: 8 }}>
+              <label>
+                <input
+                  type="radio"
+                  name="listing-kind"
+                  checked={values.listing_kind === "item"}
+                  onChange={() => set("listing_kind", "item")}
+                />
+                Item auction — sell a thing
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="listing-kind"
+                  checked={values.listing_kind === "job"}
+                  onChange={() => {
+                    set("listing_kind", "job");
+                    // Jobs live under Services — suggest it when the
+                    // seller hasn't picked a category yet.
+                    if (!values.category_id) {
+                      const services = categories.find(
+                        (c) => c.slug === "services"
+                      );
+                      if (services) set("category_id", services.id);
+                    }
+                  }}
+                />
+                Job auction — auction off work that needs doing
+              </label>
+            </div>
+            {values.listing_kind === "job" && (
+              <p className="muted" style={{ fontSize: 13, margin: "4px 0 0" }}>
+                Describe the job below. Workers bid their price to do it, and
+                you pick the worker when the auction ends.
+              </p>
+            )}
+          </div>
           <label>
             Auction starts (optional — leave blank to start now)
             <input

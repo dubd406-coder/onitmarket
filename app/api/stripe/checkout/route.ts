@@ -97,13 +97,46 @@ export async function POST(request: Request) {
         { status: 403 }
       );
     }
-    if (listing.status !== "sold" || !listing.current_bid_cents) {
+    if (listing.status !== "sold") {
       return NextResponse.json(
         { error: "This auction hasn't been finalized yet." },
         { status: 400 }
       );
     }
-    amountCents = listing.current_bid_cents;
+    // The amount owed is the winning bid's cash amount — money wins
+    // pay the bid, combo wins pay the cash part. Item/work wins carry
+    // no cash and are arranged with the seller instead.
+    // Prefer the recorded winning bid; fall back to the winner's top
+    // bid for auctions finalized before migration 011.
+    let winningBid: { amount_cents: number } | null = null;
+    if (listing.winning_bid_id) {
+      const { data } = await service
+        .from("bids")
+        .select("amount_cents")
+        .eq("id", listing.winning_bid_id)
+        .single();
+      winningBid = (data as { amount_cents: number } | null) ?? null;
+    }
+    if (!winningBid) {
+      const { data } = await service
+        .from("bids")
+        .select("amount_cents")
+        .eq("listing_id", listing.id)
+        .eq("bidder_id", user.id)
+        .order("amount_cents", { ascending: false })
+        .limit(1);
+      winningBid = (data?.[0] as { amount_cents: number } | undefined) ?? null;
+    }
+    if (!winningBid || winningBid.amount_cents <= 0) {
+      return NextResponse.json(
+        {
+          error:
+            "This win doesn't involve a card payment — message the seller to arrange the swap.",
+        },
+        { status: 400 }
+      );
+    }
+    amountCents = winningBid.amount_cents;
     lineName = `Auction win: ${listing.title}`;
   } else if (listing.listing_type === "sale") {
     if (listing.status !== "active") {

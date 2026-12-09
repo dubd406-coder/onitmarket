@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Listing } from "@/lib/types";
 import { isPromoted } from "@/lib/promotions";
 import { DEMO_ART, DEMO_PHOTOS, priceLabel, typePill } from "@/lib/demo-data";
+import AcceptedOfferBadges from "@/components/AcceptedOfferBadges";
 
 export default function ListingCard({ listing }: { listing: Listing }) {
   const photo = listing.photos?.[0];
@@ -34,7 +35,8 @@ export default function ListingCard({ listing }: { listing: Listing }) {
           <span className="pill">{typePill(listing)}</span>{" "}
           {isPromoted(listing) && (
             <span className="pill promoted">⭐ Promoted</span>
-          )}
+          )}{" "}
+          <AcceptedOfferBadges listing={listing} />
           <h3>{listing.title}</h3>
           <p className="muted">
             {listing.description ?? ""}

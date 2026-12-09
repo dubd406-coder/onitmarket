@@ -1,12 +1,24 @@
 export type ListingType = "sale" | "auction" | "trade" | "work";
 export type ListingStatus = "active" | "sold" | "paused" | "archived";
-export type OfferType = "cash" | "trade" | "work";
+export type OfferType = "cash" | "trade" | "work" | "combo";
 export type OfferStatus =
   | "pending"
   | "accepted"
   | "declined"
   | "countered"
   | "withdrawn";
+
+/**
+ * What a seller will take for a listing (migration 011).
+ * "money" = cash, "item" = a trade item, "work" = labor/services.
+ * A combo bid combines two of them (cash + item, cash + work,
+ * item + work). A listing with no value stored yet (migration not
+ * run) behaves as money-only.
+ */
+export type OfferKind = "money" | "item" | "work";
+export type BidType = "money" | "item" | "work" | "combo";
+/** "item" = auctioning a thing; "job" = auctioning work that needs doing. */
+export type ListingKind = "item" | "job";
 
 export interface Category {
   id: string;
@@ -83,6 +95,17 @@ export interface Listing {
   current_bid_cents: number | null;
   /** Set when an ended auction is finalized; null until then. */
   auction_winner_id: string | null;
+  /** Which kinds of bids the seller accepts (migration 011).
+      Absent (migration not run yet) means money-only. */
+  accepted_offer_types?: OfferKind[] | null;
+  /** "item" (default) or "job" — a job auction is work that needs
+      doing, and workers bid their price to do it. */
+  listing_kind?: ListingKind | null;
+  /** True once a mixed/job auction has ended and is waiting for the
+      seller to pick the winning bid. */
+  awaiting_seller_choice?: boolean | null;
+  /** The bid the seller (or the clock) picked as the winner. */
+  winning_bid_id?: string | null;
   /** Promoted listings (Phase 5C): the listing is boosted to the
       top of browse/search/homepage while this is in the future.
       Null = never promoted. Expired promotions drop back on their
@@ -127,7 +150,21 @@ export interface Bid {
   id: string;
   listing_id: string;
   bidder_id: string;
+  /**
+   * Cash amount of the bid. For money bids this is the bid; for combo
+   * bids the cash part; for item/work bids 0; for job-auction bids
+   * the worker's price to do the job.
+   */
   amount_cents: number;
+  /** "money" (default when absent), "item", "work", or "combo". */
+  bid_type?: BidType;
+  /** Item offered (item and combo bids). */
+  item_title?: string | null;
+  item_description?: string | null;
+  /** Work offered (work and combo bids). */
+  work_description?: string | null;
+  /** Optional note from the bidder (job quotes, combo details). */
+  message?: string | null;
   created_at: string;
   bidder?: Profile | null;
   listing?: Listing | null;
@@ -269,4 +306,8 @@ export interface ListingFormValues {
   trade_wanted: string;
   auction_starts_at: string;
   auction_ends_at: string;
+  /** Which kinds of bids the seller will take (sale + auction). */
+  accepted_offer_types: OfferKind[];
+  /** "item" (default) or "job" for auctions of work that needs doing. */
+  listing_kind: ListingKind;
 }
