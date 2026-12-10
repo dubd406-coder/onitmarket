@@ -180,6 +180,67 @@ export default async function Home() {
         </div>
       </section>
 
+      {/* Watch OnIt in action — pitch videos */}
+      <section className="section white" id="videos">
+        <div className="wrap">
+          <div className="intro">
+            <div className="eyebrow">Watch OnIt in action</div>
+            <h2>One stop, if you want it, get OnIt.</h2>
+            <p className="muted">
+              Auctions, trades, free appraisals, delivery, partner deals,
+              and the money card — everything OnIt Market does, with a
+              superhero doing the jobs.
+            </p>
+          </div>
+          <div className="grid">
+            <figure style={{ margin: 0 }}>
+              <video
+                src="/videos/pitch-o.mp4"
+                poster="/videos/poster-o.jpg"
+                controls
+                preload="metadata"
+                playsInline
+                style={{ width: "100%", height: "auto", display: "block", borderRadius: 12 }}
+              />
+              <figcaption style={{ marginTop: 10, fontSize: 14 }}>
+                <strong>The Grand Opening</strong> — the grand tour:
+                auctions, trades, appraisals, delivery, deals, and the
+                card.
+              </figcaption>
+            </figure>
+            <figure style={{ margin: 0 }}>
+              <video
+                src="/videos/pitch-p.mp4"
+                poster="/videos/poster-p.jpg"
+                controls
+                preload="metadata"
+                playsInline
+                style={{ width: "100%", height: "auto", display: "block", borderRadius: 12 }}
+              />
+              <figcaption style={{ marginTop: 10, fontSize: 14 }}>
+                <strong>Superhero for Hire</strong> — OnIt does the jobs:
+                auctioneer, trader, appraiser, delivery driver, deal
+                hunter, and card model.
+              </figcaption>
+            </figure>
+            <figure style={{ margin: 0 }}>
+              <video
+                src="/videos/pitch-q.mp4"
+                poster="/videos/poster-q.jpg"
+                controls
+                preload="metadata"
+                playsInline
+                style={{ width: "100%", height: "auto", display: "block", borderRadius: 12 }}
+              />
+              <figcaption style={{ marginTop: 10, fontSize: 14 }}>
+                <strong>The Old Way vs. the OnIt Way</strong> — the old
+                way, side by side with the better way, in every scene.
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
       {/* Browse */}
       <section className="section white" id="explore">
         <div className="wrap">
