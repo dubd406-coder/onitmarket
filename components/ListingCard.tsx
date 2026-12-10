@@ -1,15 +1,17 @@
 import Link from "next/link";
 import type { Listing } from "@/lib/types";
 import { isPromoted } from "@/lib/promotions";
-import { DEMO_ART, DEMO_PHOTOS, priceLabel, typePill } from "@/lib/demo-data";
+import { DEMO_ART, DEMO_PHOTOS, isFreeListing, priceLabel, typePill } from "@/lib/demo-data";
 import AcceptedOfferBadges from "@/components/AcceptedOfferBadges";
 
 export default function ListingCard({ listing }: { listing: Listing }) {
   const photo = listing.photos?.[0];
   const demoPhoto = DEMO_PHOTOS[listing.id];
   const art = DEMO_ART[listing.id] ?? "📦";
-  const action =
-    listing.listing_type === "sale"
+  const isFree = isFreeListing(listing);
+  const action = isFree
+    ? "Get it free"
+    : listing.listing_type === "sale"
       ? "Buy Now"
       : listing.listing_type === "auction"
         ? "Place Bid"
@@ -33,6 +35,7 @@ export default function ListingCard({ listing }: { listing: Listing }) {
         </div>
         <div className="listing-body">
           <span className="pill">{typePill(listing)}</span>{" "}
+          {isFree && <span className="pill">🎁 Free</span>}{" "}
           {isPromoted(listing) && (
             <span className="pill promoted">⭐ Promoted</span>
           )}{" "}

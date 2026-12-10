@@ -359,6 +359,16 @@ export default function ListingForm({
               (values.listing_type === "auction" && values.listing_kind !== "job")
             }
           />
+          {values.listing_type === "sale" && (
+            <span
+              className="muted"
+              style={{ fontSize: 13, fontWeight: 400, display: "block", marginTop: 4 }}
+            >
+              Enter 0 to give it away for free — free listings show as
+              &ldquo;Free&rdquo; and people message you to arrange pickup.
+              No payment is taken.
+            </span>
+          )}
         </label>
       )}
 

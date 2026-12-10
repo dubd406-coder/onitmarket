@@ -219,7 +219,9 @@ export default async function DashboardPage({
                   <td>{l.listing_type}</td>
                   <td>
                     {l.price_cents !== null
-                      ? formatPrice(l.price_cents)
+                      ? l.price_cents === 0 && l.listing_type === "sale"
+                        ? "Free"
+                        : formatPrice(l.price_cents)
                       : l.listing_type === "trade"
                         ? "Trade"
                         : "Exchange"}

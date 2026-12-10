@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getServerSupabase, isSupabaseConfigured } from "@/lib/supabase-server";
-import { DEMO_LISTINGS, formatPrice } from "@/lib/demo-data";
+import { DEMO_LISTINGS, formatPrice, isFreeListing } from "@/lib/demo-data";
 import { sortPromotedFirst } from "@/lib/promotions";
 import {
   EXAMPLE_PRODUCTS,
@@ -32,8 +32,31 @@ async function getFeaturedListings(): Promise<Listing[]> {
   }
 }
 
+/** Free stuff: fixed-price listings given away for $0. */
+async function getFreeListings(): Promise<Listing[]> {
+  if (!isSupabaseConfigured())
+    return DEMO_LISTINGS.filter(isFreeListing);
+  try {
+    const supabase = await getServerSupabase();
+    if (!supabase) return DEMO_LISTINGS.filter(isFreeListing);
+    const { data, error } = await supabase
+      .from("listings")
+      .select("*, category:categories(*), seller:profiles!listings_seller_id_fkey(*), photos:listing_photos(*)")
+      .eq("status", "active")
+      .eq("listing_type", "sale")
+      .eq("price_cents", 0)
+      .order("created_at", { ascending: false })
+      .limit(6);
+    if (error || !data) return DEMO_LISTINGS.filter(isFreeListing);
+    return sortPromotedFirst(data as unknown as Listing[]);
+  } catch {
+    return DEMO_LISTINGS.filter(isFreeListing);
+  }
+}
+
 export default async function Home() {
   const listings = await getFeaturedListings();
+  const freeListings = await getFreeListings();
 
   return (
     <>
@@ -178,6 +201,40 @@ export default async function Home() {
           <p style={{ marginTop: 20 }}>
             <Link className="btn dark" href="/browse">
               Browse all listings →
+            </Link>
+          </p>
+        </div>
+      </section>
+
+      {/* Free stuff — neighbors giving things away */}
+      <section className="section" id="free-stuff">
+        <div className="wrap">
+          <div className="intro">
+            <div className="eyebrow">Free stuff 🎁</div>
+            <h2>Free to a good home.</h2>
+            <p className="muted">
+              Neighbors giving things away — no payment, no catch. Message
+              the seller to arrange pickup.
+            </p>
+          </div>
+          {freeListings.length > 0 ? (
+            <div className="grid">
+              {freeListings.map((listing) => (
+                <ListingCard key={listing.id} listing={listing} />
+              ))}
+            </div>
+          ) : (
+            <p className="muted">
+              Nothing free right now — check back soon. Got something to
+              give away? List it for free and it shows up here.
+            </p>
+          )}
+          <p style={{ marginTop: 20, display: "flex", gap: 12, flexWrap: "wrap" }}>
+            <Link className="btn dark" href="/browse?free=1">
+              Browse all free stuff →
+            </Link>
+            <Link className="btn outline" href="/listings/new">
+              Give something away
             </Link>
           </p>
         </div>

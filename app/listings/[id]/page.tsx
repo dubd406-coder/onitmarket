@@ -9,6 +9,7 @@ import {
   DEMO_LISTINGS,
   DEMO_TRADES,
   formatPrice,
+  isFreeListing,
   priceLabel,
   typePill,
 } from "@/lib/demo-data";
@@ -170,6 +171,7 @@ export default async function ListingDetailPage({
   const mainPhoto = photos[0];
 
   const isAuction = listing.listing_type === "auction";
+  const isFree = isFreeListing(listing);
   const auctionState = isAuction
     ? getAuctionState(listing.auction_starts_at, listing.auction_ends_at)
     : null;
@@ -417,38 +419,62 @@ export default async function ListingDetailPage({
 
             {!isAuction && !isOwner && !isDemo && listing.status === "active" && listing.price_cents !== null && (
               <div className="card">
-                <h3>Buy now</h3>
-                {user ? (
-                  !isStripeConfigured() ? (
-                    <p className="muted">
-                      Payments aren&apos;t connected yet — card checkout will
-                      be available once Stripe is set up.
+                {isFree ? (
+                  <>
+                    <h3>🎁 Free — no payment needed</h3>
+                    <p>
+                      This item is free. Message the seller to arrange
+                      pickup — nothing is charged.
                     </p>
-                  ) : listing.seller?.stripe_onboarding_complete ? (
-                    <>
-                      <p>
-                        Pay {formatPrice(listing.price_cents)} by card —
-                        secure checkout with Stripe.
+                    {user ? (
+                      <a className="btn" href="#message-seller">
+                        Message the seller to arrange pickup
+                      </a>
+                    ) : (
+                      <p className="muted">
+                        <Link href="/auth/sign-in" style={{ fontWeight: 800, textDecoration: "underline" }}>
+                          Sign in
+                        </Link>{" "}
+                        to message the seller about this free item.
                       </p>
-                      <PayNowButton
-                        listingId={listing.id}
-                        label={`Buy now — ${formatPrice(listing.price_cents)}`}
-                      />
-                    </>
-                  ) : (
-                    <p className="muted">
-                      The seller hasn&apos;t set up payments yet, so card
-                      checkout isn&apos;t available for this listing. Message
-                      them to arrange another way to pay.
-                    </p>
-                  )
+                    )}
+                  </>
                 ) : (
-                  <p className="muted">
-                    <Link href="/auth/sign-in" style={{ fontWeight: 800, textDecoration: "underline" }}>
-                      Sign in
-                    </Link>{" "}
-                    to buy this item.
-                  </p>
+                  <>
+                    <h3>Buy now</h3>
+                    {user ? (
+                      !isStripeConfigured() ? (
+                        <p className="muted">
+                          Payments aren&apos;t connected yet — card checkout will
+                          be available once Stripe is set up.
+                        </p>
+                      ) : listing.seller?.stripe_onboarding_complete ? (
+                        <>
+                          <p>
+                            Pay {formatPrice(listing.price_cents)} by card —
+                            secure checkout with Stripe.
+                          </p>
+                          <PayNowButton
+                            listingId={listing.id}
+                            label={`Buy now — ${formatPrice(listing.price_cents)}`}
+                          />
+                        </>
+                      ) : (
+                        <p className="muted">
+                          The seller hasn&apos;t set up payments yet, so card
+                          checkout isn&apos;t available for this listing. Message
+                          them to arrange another way to pay.
+                        </p>
+                      )
+                    ) : (
+                      <p className="muted">
+                        <Link href="/auth/sign-in" style={{ fontWeight: 800, textDecoration: "underline" }}>
+                          Sign in
+                        </Link>{" "}
+                        to buy this item.
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
             )}
@@ -656,7 +682,7 @@ export default async function ListingDetailPage({
                   )}
                 </div>
                 {user && (
-                  <div className="card">
+                  <div className="card" id="message-seller">
                     <MessageBox listingId={listing.id} sellerId={listing.seller_id} />
                   </div>
                 )}

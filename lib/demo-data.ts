@@ -222,6 +222,31 @@ export const DEMO_LISTINGS: Listing[] = [
     winner: DEMO_PROFILE("demo-user-5", "demo-collector", "Demo Collector"),
     photos: [],
   },
+  {
+    id: "demo-8",
+    seller_id: "demo-user-2",
+    category_id: "demo-cat-home",
+    title: "Moving Boxes — Free",
+    description: "Example free listing · Free to a good home, local pickup",
+    price_cents: 0,
+    currency: "USD",
+    listing_type: "sale",
+    condition: "Good condition",
+    location: "Local pickup",
+    delivery_pickup: true,
+    delivery_shipping: false,
+    status: "active",
+    trade_wanted: null,
+    auction_starts_at: null,
+    auction_ends_at: null,
+    current_bid_cents: null,
+    auction_winner_id: null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    category: DEMO_CATEGORIES[1],
+    seller: DEMO_PROFILE("demo-user-2", "demo-trader", "Demo Trader"),
+    photos: [],
+  },
 ];
 
 /** Demo bids, keyed by listing id (highest first). */
@@ -330,6 +355,7 @@ export const DEMO_ART: Record<string, string> = {
   "demo-5": "🔄",
   "demo-6": "🤝",
   "demo-7": "📷",
+  "demo-8": "🎁",
 };
 
 /** Photos for demo listings, so every listing card shows a real image. */
@@ -380,7 +406,17 @@ export function priceLabel(listing: Listing): string {
     return `${formatPrice(current)}+`;
   }
   if (listing.price_cents === null) return "Make an offer";
+  if (listing.price_cents === 0) return "Free";
   return formatPrice(listing.price_cents);
+}
+
+/**
+ * A "free stuff" listing: a fixed-price sale listed for $0. Free
+ * listings never go through card checkout — the buyer messages the
+ * seller to arrange pickup instead.
+ */
+export function isFreeListing(listing: Listing): boolean {
+  return listing.listing_type === "sale" && listing.price_cents === 0;
 }
 
 export function typePill(listing: Listing): string {

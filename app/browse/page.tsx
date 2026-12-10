@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { getBrowserSupabase, isSupabaseConfigured } from "@/lib/supabase-client";
-import { DEMO_CATEGORIES, DEMO_LISTINGS } from "@/lib/demo-data";
+import { DEMO_CATEGORIES, DEMO_LISTINGS, isFreeListing } from "@/lib/demo-data";
 import { sortPromotedFirst } from "@/lib/promotions";
 import type { Category, Listing } from "@/lib/types";
 import ListingCard from "@/components/ListingCard";
@@ -13,7 +13,16 @@ export default function BrowsePage() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [type, setType] = useState("all");
+  const [freeOnly, setFreeOnly] = useState(false);
   const [loading, setLoading] = useState(isSupabaseConfigured());
+
+  // Deep link: /browse?free=1 opens the Free stuff filter (the
+  // homepage "Free stuff" section links here).
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("free") === "1") setFreeOnly(true);
+  }, []);
 
   useEffect(() => {
     async function load() {
@@ -60,10 +69,11 @@ export default function BrowsePage() {
           .includes(q);
       const matchesCategory = category === "all" || l.category_id === category;
       const matchesType = type === "all" || l.listing_type === type;
-      return matchesText && matchesCategory && matchesType;
+      const matchesFree = !freeOnly || isFreeListing(l);
+      return matchesText && matchesCategory && matchesType && matchesFree;
       })
     );
-  }, [listings, query, category, type]);
+  }, [listings, query, category, type, freeOnly]);
 
   return (
     <section className="section white">
@@ -108,12 +118,33 @@ export default function BrowsePage() {
             <option value="trade">Barter and trade</option>
             <option value="work">Work and services</option>
           </select>
+          <label
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              fontWeight: 700,
+              fontSize: 14,
+              whiteSpace: "nowrap",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={freeOnly}
+              onChange={(e) => setFreeOnly(e.target.checked)}
+            />
+            🎁 Free stuff only
+          </label>
         </div>
 
         {loading ? (
           <p className="muted">Loading listings…</p>
         ) : filtered.length === 0 ? (
-          <p className="muted empty">No listings match your search.</p>
+          <p className="muted empty">
+            {freeOnly
+              ? "No free stuff right now — check back soon, or list something for free."
+              : "No listings match your search."}
+          </p>
         ) : (
           <div className="grid">
             {filtered.map((listing) => (

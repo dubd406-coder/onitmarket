@@ -151,6 +151,18 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+    // Free listings never go through card checkout — a $0 Stripe
+    // session would fail, and the buyer just messages the seller
+    // to arrange pickup instead.
+    if (listing.price_cents === 0) {
+      return NextResponse.json(
+        {
+          error:
+            "This item is free — message the seller to arrange pickup.",
+        },
+        { status: 400 }
+      );
+    }
     amountCents = listing.price_cents;
     lineName = listing.title;
   } else {
