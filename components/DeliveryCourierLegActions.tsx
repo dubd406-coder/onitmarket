@@ -165,7 +165,9 @@ export default function DeliveryCourierLegActions({
             {offeredFeeCents !== undefined
               ? formatPrice(offeredFeeCents)
               : ""}{" "}
-            offered. Lowest bid wins when the order is ready.
+            offered. Bidding closes 15 minutes after the order is placed —
+            lowest bid wins when the order is ready. Accepting at the
+            offered amount works anytime.
             {lowestBidCents !== null && lowestBidCents !== undefined && (
               <> Lowest bid so far: {formatPrice(lowestBidCents)}.</>
             )}

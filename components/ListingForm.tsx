@@ -3,7 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { getBrowserSupabase } from "@/lib/supabase-client";
-import { isMissingColumnError } from "@/lib/auction";
+import {
+  auctionWindowError,
+  isMissingColumnError,
+  MAX_AUCTION_HOURS,
+  MAX_AUCTION_MS,
+} from "@/lib/auction";
 import type { Category, Listing, ListingFormValues, OfferKind } from "@/lib/types";
 
 const EMPTY: ListingFormValues = {
@@ -115,6 +120,17 @@ export default function ListingForm({
     setValues((v) => ({ ...v, [key]: value }));
   }
 
+  // Latest allowed auction end: start (or now) + 48 hours, formatted
+  // for the datetime-local input's max attribute.
+  const maxAuctionEnd = (() => {
+    const start = values.auction_starts_at
+      ? new Date(values.auction_starts_at).getTime()
+      : Date.now();
+    const d = new Date(start + MAX_AUCTION_MS);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  })();
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -153,6 +169,32 @@ export default function ListingForm({
       setError("Pick at least one thing you'll accept — money, an item, or work.");
       setSaving(false);
       return;
+    }
+
+    // Auctions run 48 hours max (migration 015 enforces it in the
+    // database too). An existing auction whose window is unchanged
+    // is left alone — the cap applies to new/changed windows.
+    if (values.listing_type === "auction") {
+      const startsIso = values.auction_starts_at
+        ? new Date(values.auction_starts_at).toISOString()
+        : null;
+      const endsIso = values.auction_ends_at
+        ? new Date(values.auction_ends_at).toISOString()
+        : null;
+      const unchanged =
+        existing?.listing_type === "auction" &&
+        (existing.auction_starts_at?.slice(0, 16) ?? "") ===
+          values.auction_starts_at &&
+        (existing.auction_ends_at?.slice(0, 16) ?? "") ===
+          values.auction_ends_at;
+      if (!unchanged) {
+        const windowError = auctionWindowError(startsIso, endsIso);
+        if (windowError) {
+          setError(windowError);
+          setSaving(false);
+          return;
+        }
+      }
     }
 
     const payload = {
@@ -459,14 +501,19 @@ export default function ListingForm({
             />
           </label>
           <label>
-            Auction ends
+            Auction ends ({MAX_AUCTION_HOURS} hours max)
             <input
               type="datetime-local"
               value={values.auction_ends_at}
+              max={maxAuctionEnd}
               onChange={(e) => set("auction_ends_at", e.target.value)}
               required
             />
           </label>
+          <p className="muted" style={{ fontSize: 13, margin: "4px 0 0" }}>
+            No auction drags on forever — {MAX_AUCTION_HOURS} hours maximum,
+            from the start time (or from now if you leave the start blank).
+          </p>
         </>
       )}
 

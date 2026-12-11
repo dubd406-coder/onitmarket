@@ -9,6 +9,36 @@ import type { Bid, BidType, Listing, ListingKind, OfferKind } from "./types";
  */
 export const MIN_BID_INCREMENT_CENTS = 100;
 
+/** Auctions run at most 48 hours (Derrick's rule, Dec 11, 2026). */
+export const MAX_AUCTION_HOURS = 48;
+export const MAX_AUCTION_MS = MAX_AUCTION_HOURS * 60 * 60 * 1000;
+
+/**
+ * Validate an auction window against the 48-hour cap. The clock
+ * starts at auction_starts_at, or at creation time when the seller
+ * leaves the start blank ("start now"). Returns an error message,
+ * or null when the window is allowed. Enforced in the listing form
+ * and by the listings_auction_max_48h check constraint
+ * (migration 015) so direct database writes can't bypass it.
+ */
+export function auctionWindowError(
+  startsAt: string | null,
+  endsAt: string | null,
+  now: Date = new Date()
+): string | null {
+  if (!endsAt) return "Pick when the auction ends.";
+  const end = new Date(endsAt).getTime();
+  const start = startsAt ? new Date(startsAt).getTime() : now.getTime();
+  if (!Number.isFinite(end) || !Number.isFinite(start)) {
+    return "Those auction dates don't look right.";
+  }
+  if (end <= start) return "The auction has to end after it starts.";
+  if (end - start > MAX_AUCTION_MS) {
+    return `Auctions run ${MAX_AUCTION_HOURS} hours max — pick an end time within ${MAX_AUCTION_HOURS} hours of the start.`;
+  }
+  return null;
+}
+
 export type AuctionState = "upcoming" | "live" | "ended";
 
 export function getAuctionState(

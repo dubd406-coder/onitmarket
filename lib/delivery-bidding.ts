@@ -8,10 +8,16 @@ import { getStripe } from "./stripe";
  *   * Accept — a courier claims the leg at the customer's offered
  *     fee, instantly (see /api/delivery/legs/[id]/claim). agreed = offered.
  *   * Bid lower — a courier commits to run it for less than the
- *     offered fee (see /api/delivery/legs/[id]/bid). Bids sit open while the
- *     place prepares the order; when the order becomes ready, the
- *     lowest open bid wins the leg. If the order is already ready,
- *     a bid wins immediately.
+ *     offered fee (see /api/delivery/legs/[id]/bid). Bidding is
+ *     open for 15 minutes from when the order was placed
+ *     (delivery_orders.created_at — the order row is created at
+ *     checkout and flips to "placed" when payment confirms, so
+ *     the window starts at checkout). Bids placed in the window
+ *     sit open while the place prepares the order; when the order
+ *     becomes ready, the lowest open bid wins the leg. If the
+ *     order is already ready, a bid wins immediately. After the
+ *     window no new bids are taken, but Accept at the offered fee
+ *     still works anytime the leg is pending.
  *   * Either way the leg is assigned at most once: the assign
  *     update only succeeds while the leg is still "pending", so two
  *     couriers (or a claim and a bid) can't take the same leg.
@@ -35,6 +41,32 @@ export interface BiddableLeg {
   refund_cents: number | null;
   /** Tip for this delivery (0 until tipping is built). */
   tip_cents?: number | null;
+}
+
+/** Courier bidding window: 15 minutes from order placement
+    (Derrick's rule, Dec 11, 2026). Accepting at the offered fee
+    is not window-limited. */
+export const COURIER_BID_WINDOW_MINUTES = 15;
+export const COURIER_BID_WINDOW_MS = COURIER_BID_WINDOW_MINUTES * 60 * 1000;
+
+/** When bidding closes for an order placed at `orderCreatedAt`
+    (delivery_orders.created_at). Null when the timestamp is
+    missing/unparseable — callers treat that as closed. */
+export function courierBidWindowEndsAt(
+  orderCreatedAt: string | null | undefined
+): Date | null {
+  if (!orderCreatedAt) return null;
+  const start = new Date(orderCreatedAt).getTime();
+  if (!Number.isFinite(start)) return null;
+  return new Date(start + COURIER_BID_WINDOW_MS);
+}
+
+export function isCourierBiddingOpen(
+  orderCreatedAt: string | null | undefined,
+  now: Date = new Date()
+): boolean {
+  const ends = courierBidWindowEndsAt(orderCreatedAt);
+  return ends !== null && now < ends;
 }
 
 /** The fee the customer offered for this leg (what they were charged). */

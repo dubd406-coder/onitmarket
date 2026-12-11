@@ -179,7 +179,9 @@ export default async function CourierPage({
               Claim delivery legs near you, pick up from the place, drop
               off at the customer, and earn the delivery amount shown on
               each leg — customers set the offer, from $10 up, and you
-              can take it or bid lower to win it. You&apos;ll need to
+              can take it or bid lower to win it — bidding is open for
+              15 minutes after an order is placed, and accepting at the
+              offered amount works anytime. You&apos;ll need to
               set up payouts (Stripe Connect) so the money can reach
               your bank account.
             </p>

@@ -97,7 +97,8 @@ export default async function PlacePage({
               Prices are the menu prices. A service fee and a delivery
               fee are added at checkout — you set the delivery fee
               for each place (from $10), and couriers can take it
-              or bid lower to win the delivery.
+              or bid lower to win the delivery — bidding runs for
+              15 minutes after you order, lowest bid wins.
             </p>
             {available.length === 0 ? (
               <p className="muted">No items available right now.</p>

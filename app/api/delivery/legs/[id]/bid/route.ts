@@ -7,6 +7,8 @@ import { deliveryTablesReady, DELIVERY_SETUP_MESSAGE } from "@/lib/delivery-serv
 import { DELIVERY_FEE_CENTS, courierDeliveryEarningsCents } from "@/lib/delivery-pricing";
 import {
   assignLegToBidder,
+  COURIER_BID_WINDOW_MINUTES,
+  isCourierBiddingOpen,
   type BiddableLeg,
 } from "@/lib/delivery-bidding";
 
@@ -20,7 +22,11 @@ export const dynamic = "force-dynamic";
  * below the offered fee — and below any open bid already on the
  * leg, so a bid always undercuts to compete. Only legs with status
  * "pending" and a paid order ("placed" or later) take bids, and
- * only from a user whose role is courier.
+ * only from a user whose role is courier. Bidding is open for
+ * 15 minutes from when the order was placed
+ * (delivery_orders.created_at); after that this endpoint rejects
+ * new bids, while Accept at the offered fee (claim route) still
+ * works anytime the leg is pending.
  *
  * When the bid wins:
  *   * if the order is already ready, the bid wins immediately —
@@ -88,7 +94,7 @@ export async function POST(
 
   const { data: leg } = await service
     .from("delivery_legs")
-    .select("id, status, order_id, fee_cents, offered_fee_cents, agreed_fee_cents, refund_cents, orders:delivery_orders(status)")
+    .select("id, status, order_id, fee_cents, offered_fee_cents, agreed_fee_cents, refund_cents, orders:delivery_orders(status, created_at)")
     .eq("id", id)
     .single();
   if (!leg) {
@@ -98,7 +104,7 @@ export async function POST(
     );
   }
   const legRow = leg as unknown as BiddableLeg & {
-    orders: { status: string } | null;
+    orders: { status: string; created_at: string } | null;
   };
   if (legRow.status !== "pending") {
     return NextResponse.json(
@@ -115,6 +121,18 @@ export async function POST(
   ) {
     return NextResponse.json(
       { error: "This order isn't ready for a courier yet." },
+      { status: 400 }
+    );
+  }
+
+  // 15-minute bidding window from order placement. Bids already
+  // placed stay open and the lowest still wins when the order is
+  // ready; Accept at the offered fee works anytime (claim route).
+  if (!isCourierBiddingOpen(legRow.orders?.created_at)) {
+    return NextResponse.json(
+      {
+        error: `Bidding closed — couriers had ${COURIER_BID_WINDOW_MINUTES} minutes from when the order was placed. You can still accept this delivery at the offered amount.`,
+      },
       { status: 400 }
     );
   }
