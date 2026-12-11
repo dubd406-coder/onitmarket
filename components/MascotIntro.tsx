@@ -87,10 +87,13 @@ interface Geom {
 const getGeom = (): Geom => {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const figW = Math.min(300, vw * 0.64);
+  // BIG entrance: near full width on a phone, up to 460px on desktop,
+  // capped by viewport height so the greeting always fits below him.
+  // Must match .mascot-intro-flight width in globals.css.
+  const figW = Math.min(460, vw * 0.92, vh * 0.46);
   const figH = figW;
   const cx = vw / 2;
-  const landCY = vh / 2 - 120;
+  const landCY = Math.max(figH / 2 + 16, vh * 0.36);
   const landX = cx - figW / 2;
   const landY = landCY - figH / 2;
   const circleScale = 0.8;
@@ -116,6 +119,8 @@ export default function MascotIntro() {
   // flap wide open for every word.
   const [mouth, setMouth] = useState(0);
   const [reduced, setReduced] = useState(false);
+  // Greeting sits just below the (now much bigger) figure.
+  const [textTop, setTextTop] = useState<number | null>(null);
   // Geometry of the cartoon rip (torn hole he bursts through), set when
   // the flight starts; the rip renders only during burst/enter.
   const [ripGeom, setRipGeom] = useState<{
@@ -260,6 +265,7 @@ export default function MascotIntro() {
     if (!show) return;
     if (reduced) {
       const g = getGeom();
+      setTextTop(g.landCY + g.figH / 2 + 18);
       phaseRef.current = "talk";
       setPhase("talk");
       setTyped(WORDS.length);
@@ -268,6 +274,7 @@ export default function MascotIntro() {
       return;
     }
     const g = getGeom();
+    setTextTop(g.landCY + g.figH / 2 + 18);
     // Park him off-screen bottom-right before the first frame so he never
     // flashes at the landing spot. Rotate matches the burst start (16deg).
     applyPos({ x: g.vw + 80, y: g.vh + 80, scale: 0.45, rotate: 16, opacity: 0 });
@@ -277,7 +284,7 @@ export default function MascotIntro() {
     // Cartoon rip: the jagged torn hole he rips through, centered on the
     // landing spot. It renders only during burst/hero and heals shut as
     // the video takes over, so the page is clean for reading afterwards.
-    const ripSize = g.figW * 1.7;
+    const ripSize = g.figW * 2.3;
     setRipGeom({
       left: burstTL.x + g.figW / 2 - ripSize / 2,
       top: burstTL.y + g.figH / 2 - ripSize / 2,
@@ -317,7 +324,7 @@ export default function MascotIntro() {
         p = {
           x: burstTL.x,
           y: burstTL.y,
-          scale: 0.05 + (1.15 - 0.05) * easeOutBack(k),
+          scale: 0.05 + (1.35 - 0.05) * easeOutBack(k),
           rotate: lerp(16, 0, easeOutCubic(k)),
           opacity: Math.min(1, k * 2.5),
         };
@@ -332,7 +339,7 @@ export default function MascotIntro() {
             setPhaseBoth("land", now);
           } else {
             // Hold the popped pose at center while the video buffers.
-            p = { x: burstTL.x, y: burstTL.y, scale: 1.12, rotate: 0, opacity: 1 };
+            p = { x: burstTL.x, y: burstTL.y, scale: 1.3, rotate: 0, opacity: 1 };
           }
         }
       } else if (phase === "hero") {
@@ -350,7 +357,7 @@ export default function MascotIntro() {
       } else if (phase === "land") {
         // Land center with a heroic pop: overshoot big, then settle.
         const k = Math.min(1, elapsed / LAND_MS);
-        const s = 1.18 + (1 - 1.18) * easeOutBack(k);
+        const s = 1.32 + (1 - 1.32) * easeOutBack(k);
         p = {
           x: g.landX,
           y: g.landY,
@@ -385,6 +392,7 @@ export default function MascotIntro() {
     const onResize = () => {
       if (phaseRef.current === "talk") {
         const g = getGeom();
+        setTextTop(g.landCY + g.figH / 2 + 18);
         applyPos({ x: g.landX, y: g.landY, scale: 1, rotate: 0, opacity: 1 });
       }
     };
@@ -585,6 +593,7 @@ export default function MascotIntro() {
 
       <div
         className={`mascot-intro-text${phase === "talk" ? " is-visible" : ""}`}
+        style={textTop !== null ? { top: textTop } : undefined}
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="mascot-intro-title">Hi there, I&rsquo;m OnIt!</h2>

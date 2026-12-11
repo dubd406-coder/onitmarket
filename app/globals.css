@@ -429,6 +429,18 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
 .mascot-intro-overlay.is-exiting {
   background: rgba(8, 14, 25, 0);
 }
+/* Brief screen-shake when he lands with the boom. */
+.mascot-intro-overlay.is-landing {
+  animation: mascot-intro-shake 0.45s ease-out both;
+}
+@keyframes mascot-intro-shake {
+  0% { transform: translate(0, 0) scale(1.03); }
+  20% { transform: translate(-7px, 5px) scale(1.03); }
+  40% { transform: translate(6px, -4px) scale(1.03); }
+  60% { transform: translate(-4px, -3px) scale(1.03); }
+  80% { transform: translate(3px, 2px) scale(1.03); }
+  100% { transform: translate(0, 0) scale(1); }
+}
 .mascot-intro-overlay.is-exiting .mascot-intro-close {
   opacity: 0;
 }
@@ -452,12 +464,12 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
   position: fixed;
   left: 50%;
   top: 0;
-  width: 220px;
+  width: min(380px, 90vw);
   height: 100vh;
   transform: translateX(-50%);
   background:
-    linear-gradient(to right, transparent 0%, rgba(236, 252, 203, 0.07) 50%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, rgba(163, 230, 53, 0.06) 30%, rgba(163, 230, 53, 0.02) 70%, transparent 100%);
+    linear-gradient(to right, transparent 0%, rgba(236, 252, 203, 0.14) 50%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, rgba(163, 230, 53, 0.12) 30%, rgba(163, 230, 53, 0.04) 70%, transparent 100%);
   filter: blur(10px);
   pointer-events: none;
   opacity: 0;
@@ -468,14 +480,14 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
 .mascot-intro-rays {
   position: fixed;
   left: 50%;
-  top: calc(50vh - 120px);
-  width: min(760px, 190vw);
-  height: min(760px, 190vw);
+  top: 36vh;
+  width: min(1150px, 260vw);
+  height: min(1150px, 260vw);
   transform: translate(-50%, -50%);
   border-radius: 50%;
   background: repeating-conic-gradient(
     from 0deg,
-    rgba(163, 230, 53, 0.04) 0deg 4deg,
+    rgba(163, 230, 53, 0.09) 0deg 4deg,
     transparent 4deg 15deg
   );
   -webkit-mask-image: radial-gradient(circle, #000 0%, #000 32%, transparent 66%);
@@ -494,7 +506,7 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
   position: fixed;
   left: 0;
   top: 0;
-  width: min(300px, 64vw);
+  width: min(460px, 92vw, 46vh);
   z-index: 2;
   opacity: 0;
   will-change: transform, opacity;
@@ -523,8 +535,8 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: min(520px, 130vw);
-  height: min(520px, 130vw);
+  width: 175%;
+  height: 175%;
   transform: translate(-50%, -50%);
   border-radius: 50%;
   background: radial-gradient(
@@ -544,8 +556,8 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: min(300px, 76vw);
-  height: min(300px, 76vw);
+  width: 115%;
+  height: 115%;
   transform: translate(-50%, -50%);
   border-radius: 50%;
   background: radial-gradient(
@@ -568,7 +580,7 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
   width: 130%;
   aspect-ratio: 1 / 1;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(163, 230, 53, 0.15) 0%, rgba(163, 230, 53, 0.05) 45%, transparent 68%);
+  background: radial-gradient(circle, rgba(163, 230, 53, 0.32) 0%, rgba(163, 230, 53, 0.12) 45%, transparent 68%);
   pointer-events: none;
   opacity: 0;
   transform: translate(-50%, -50%) scale(0.5);
@@ -585,7 +597,7 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
   width: 140%;
   aspect-ratio: 1 / 1;
   border-radius: 50%;
-  border: 3px solid rgba(163, 230, 53, 0.30);
+  border: 5px solid rgba(163, 230, 53, 0.55);
   pointer-events: none;
   opacity: 0;
   transform: translate(-50%, -50%) scale(0.4);
@@ -594,8 +606,8 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
   animation: mascot-intro-boom-ring 0.9s ease-out 0.1s both;
 }
 @keyframes mascot-intro-boom-ring {
-  0% { opacity: 0.7; transform: translate(-50%, -50%) scale(0.4); }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(2.2); }
+  0% { opacity: 0.9; transform: translate(-50%, -50%) scale(0.4); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(3.1); }
 }
 /* Idle motion: gentle bob + breathing + sway, so he feels alive. */
 .mascot-intro-idle {
@@ -709,7 +721,7 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
 .mascot-intro-text {
   position: fixed;
   left: 50%;
-  top: calc(50vh + 48px);
+  top: calc(36vh + min(230px, 46vw, 23vh) + 18px);
   width: min(560px, 92vw);
   text-align: center;
   z-index: 2;
@@ -757,8 +769,8 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
   100% { transform: scale(1, 1); }
 }
 @keyframes mascot-intro-boom {
-  0% { opacity: 0.25; transform: translate(-50%, -50%) scale(0.5); }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.9); }
+  0% { opacity: 0.5; transform: translate(-50%, -50%) scale(0.5); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(2.7); }
 }
 @keyframes mascot-intro-glow {
   0%, 100% { opacity: 0.05; transform: translate(-50%, -50%) scale(0.90); }
@@ -770,7 +782,7 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
 }
 @keyframes mascot-intro-rays-in {
   from { opacity: 0; }
-  to { opacity: 0.12; }
+  to { opacity: 0.22; }
 }
 @keyframes mascot-intro-rays-spin {
   from { transform: translate(-50%, -50%) rotate(0deg); }
@@ -785,7 +797,8 @@ body.onit-intro-active:not(.onit-intro-exiting) .mascot-fab {
   .mascot-intro-flight.is-exiting .mascot-intro-idle,
   .mascot-intro-flight.is-landing .mascot-intro-idle,
   .mascot-intro-flight.is-talking .mascot-intro-boom { animation: none; }
-  .mascot-intro-overlay.is-talking .mascot-intro-rays { animation: none; opacity: 0.12; }
+  .mascot-intro-overlay.is-talking .mascot-intro-rays { animation: none; opacity: 0.22; }
+  .mascot-intro-overlay.is-landing { animation: none; }
   .mascot-intro-aura,
   .mascot-intro-aura-core { animation: none; opacity: 0.1; }
   .mascot-intro-mouth { opacity: 0; }
