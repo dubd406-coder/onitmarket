@@ -281,9 +281,9 @@ create policy "delivery_orders_read_customer" on public.delivery_orders
     customer_id = auth.uid()
     or exists (select 1 from public.delivery_order_items oi
                join public.delivery_partners p on p.id = oi.partner_id
-               where oi.order_id = id and p.owner_id = auth.uid())
+               where oi.order_id = delivery_orders.id and p.owner_id = auth.uid())
     or exists (select 1 from public.delivery_legs dl
-               where dl.order_id = id and dl.courier_id = auth.uid())
+               where dl.order_id = delivery_orders.id and dl.courier_id = auth.uid())
   );
 drop policy if exists "delivery_orders_insert_customer" on public.delivery_orders;
 create policy "delivery_orders_insert_customer" on public.delivery_orders
