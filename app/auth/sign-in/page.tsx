@@ -38,7 +38,6 @@ export default async function SignInPage({
               Sign in
             </button>
           </form>
-          <div className="divider">or</div>
           <GoogleSignInButton />
           <p className="muted" style={{ marginTop: 16, fontSize: 13 }}>
             Don&apos;t have an account?{" "}

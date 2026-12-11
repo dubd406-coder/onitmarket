@@ -18,13 +18,16 @@ export default function GoogleSignInButton() {
   }
 
   return (
-    <button
+    <>
+      <div className="divider">or</div>
+      <button
       className="btn ghost"
       type="button"
       onClick={signInWithGoogle}
       style={{ width: "100%" }}
     >
-      Continue with Google
-    </button>
+        Continue with Google
+      </button>
+    </>
   );
 }
