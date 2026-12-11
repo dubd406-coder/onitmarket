@@ -28,6 +28,36 @@ const EMPTY: ListingFormValues = {
   listing_kind: "item",
 };
 
+/** Auction length choices (Derrick, Dec 11, 2026). Every length is
+    free — no upfront auction fee; ONIT only takes a fee when it sells. */
+const AUCTION_DURATION_HOURS = [1, 3, 6, 12, 24, 48] as const;
+
+/** Format a Date for a datetime-local input value. */
+function toLocalInput(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** End time for a duration preset: start (or now) + hours. */
+function endForDuration(startsAt: string, hours: number): string {
+  const start = startsAt ? new Date(startsAt).getTime() : Date.now();
+  return toLocalInput(new Date(start + hours * 60 * 60 * 1000));
+}
+
+/** Closest duration preset for an existing auction window, if any. */
+function closestDuration(existing?: Listing | null): number | null {
+  if (!existing?.auction_ends_at) return null;
+  const end = new Date(existing.auction_ends_at).getTime();
+  const start = existing.auction_starts_at
+    ? new Date(existing.auction_starts_at).getTime()
+    : new Date(existing.created_at).getTime();
+  const hours = (end - start) / (60 * 60 * 1000);
+  if (!Number.isFinite(hours) || hours <= 0) return null;
+  return AUCTION_DURATION_HOURS.reduce((best, h) =>
+    Math.abs(h - hours) < Math.abs(best - hours) ? h : best
+  );
+}
+
 const OFFER_KIND_OPTIONS: { kind: OfferKind; label: string; hint: string }[] = [
   { kind: "money", label: "💵 Money", hint: "cash bids / buy now" },
   { kind: "item", label: "🔄 Item", hint: "bidders offer something in trade" },
@@ -72,6 +102,13 @@ export default function ListingForm({
           listing_kind: existing.listing_kind ?? "item",
         }
       : EMPTY
+  );
+  // Selected auction length preset. Existing auctions preselect the
+  // closest preset but their window is NOT recomputed unless the
+  // seller picks a preset or changes the start — untouched windows
+  // keep the exemption in onSubmit below.
+  const [auctionDuration, setAuctionDuration] = useState<number | null>(
+    () => closestDuration(existing) ?? 24
   );
   const [files, setFiles] = useState<FileList | null>(null);
   const [saving, setSaving] = useState(false);
@@ -126,9 +163,7 @@ export default function ListingForm({
     const start = values.auction_starts_at
       ? new Date(values.auction_starts_at).getTime()
       : Date.now();
-    const d = new Date(start + MAX_AUCTION_MS);
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    return toLocalInput(new Date(start + MAX_AUCTION_MS));
   })();
 
   async function onSubmit(e: React.FormEvent) {
@@ -367,9 +402,18 @@ export default function ListingForm({
         Deal type
         <select
           value={values.listing_type}
-          onChange={(e) =>
-            set("listing_type", e.target.value as ListingFormValues["listing_type"])
-          }
+          onChange={(e) => {
+            const next = e.target.value as ListingFormValues["listing_type"];
+            set("listing_type", next);
+            // Switching to auction with no end picked yet: apply the
+            // selected duration preset so the form is ready to publish.
+            if (next === "auction" && !values.auction_ends_at && auctionDuration) {
+              set(
+                "auction_ends_at",
+                endForDuration(values.auction_starts_at, auctionDuration)
+              );
+            }
+          }}
         >
           <option value="sale">Buy Now — fixed price</option>
           <option value="auction">Timed Auction — starting bid</option>
@@ -492,12 +536,51 @@ export default function ListingForm({
               </p>
             )}
           </div>
+          <div>
+            <span style={{ fontWeight: 700, fontSize: 14 }}>
+              How long should the auction run?
+            </span>
+            <p className="muted" style={{ fontSize: 13, margin: "4px 0 8px" }}>
+              Every length is free — no upfront fee. We only take a fee
+              when it sells. Want a fixed price instead? Pick
+              &ldquo;Buy Now&rdquo; as the deal type above.
+            </p>
+            <div className="check-row">
+              {AUCTION_DURATION_HOURS.map((hours) => (
+                <label key={hours}>
+                  <input
+                    type="radio"
+                    name="auction-duration"
+                    checked={auctionDuration === hours}
+                    onChange={() => {
+                      setAuctionDuration(hours);
+                      set(
+                        "auction_ends_at",
+                        endForDuration(values.auction_starts_at, hours)
+                      );
+                    }}
+                  />
+                  {hours} hour{hours === 1 ? "" : "s"} — free
+                </label>
+              ))}
+            </div>
+          </div>
           <label>
             Auction starts (optional — leave blank to start now)
             <input
               type="datetime-local"
               value={values.auction_starts_at}
-              onChange={(e) => set("auction_starts_at", e.target.value)}
+              onChange={(e) => {
+                set("auction_starts_at", e.target.value);
+                // Duration counts from the start, so moving the start
+                // moves the end with it when a preset is selected.
+                if (auctionDuration) {
+                  set(
+                    "auction_ends_at",
+                    endForDuration(e.target.value, auctionDuration)
+                  );
+                }
+              }}
             />
           </label>
           <label>
@@ -506,7 +589,11 @@ export default function ListingForm({
               type="datetime-local"
               value={values.auction_ends_at}
               max={maxAuctionEnd}
-              onChange={(e) => set("auction_ends_at", e.target.value)}
+              onChange={(e) => {
+                set("auction_ends_at", e.target.value);
+                // A hand-picked end time is no longer a preset.
+                setAuctionDuration(null);
+              }}
               required
             />
           </label>
