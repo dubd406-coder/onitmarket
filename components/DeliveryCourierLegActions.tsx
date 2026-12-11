@@ -7,12 +7,16 @@ import type { DeliveryLegStatus } from "@/lib/delivery-types";
 
 /**
  * Courier leg actions: claim an available leg at the offered fee,
- * bid lower to win it, mark picked up, mark delivered.
+ * bid lower to win it, counter-offer up when nobody has bitten,
+ * mark picked up, mark delivered.
  *
  * Claiming POSTs to /api/delivery/legs/[id]/claim; bidding POSTs to
- * /api/delivery/legs/[id]/bid with { bid_cents }; status changes POST to
- * /api/delivery/legs/[id]/status. Earnings are always shown in dollars —
- * the split lives server-side, never in this UI.
+ * /api/delivery/legs/[id]/bid with { bid_cents }; counter-offers POST
+ * to /api/delivery/legs/[id]/counter with { counter_cents } and only
+ * take effect if the customer accepts and pays the difference;
+ * status changes POST to /api/delivery/legs/[id]/status. Earnings
+ * are always shown in dollars — the split lives server-side, never
+ * in this UI.
  */
 export default function DeliveryCourierLegActions({
   legId,
@@ -36,6 +40,8 @@ export default function DeliveryCourierLegActions({
   const [notice, setNotice] = useState<string | null>(null);
   const [showBid, setShowBid] = useState(false);
   const [bidDollars, setBidDollars] = useState("");
+  const [showCounter, setShowCounter] = useState(false);
+  const [counterDollars, setCounterDollars] = useState("");
 
   async function call(url: string, body: unknown, key: string) {
     setBusy(key);
@@ -56,6 +62,10 @@ export default function DeliveryCourierLegActions({
         setNotice(
           `You won it for ${formatPrice(data.agreed_fee_cents)} — you'll earn ${formatPrice(data.courier_earnings_cents)}.`
         );
+      } else if (typeof data.counter_cents === "number") {
+        setNotice(
+          `Counter-offer sent at ${formatPrice(data.counter_cents)} — it's yours only if the customer accepts. You'd earn ${formatPrice(data.courier_earnings_cents)}.`
+        );
       } else if (typeof data.courier_earnings_cents === "number") {
         setNotice(
           `Bid placed at ${formatPrice(data.bid_cents)} — you'd earn ${formatPrice(data.courier_earnings_cents)} if it wins.`
@@ -63,6 +73,8 @@ export default function DeliveryCourierLegActions({
       }
       setShowBid(false);
       setBidDollars("");
+      setShowCounter(false);
+      setCounterDollars("");
       router.refresh();
     } catch {
       setError("Couldn't update the delivery. Try again.");
@@ -104,6 +116,17 @@ export default function DeliveryCourierLegActions({
                 Bid lower
               </button>
             )}
+            {offeredFeeCents !== undefined &&
+              (lowestBidCents === null || lowestBidCents === undefined) && (
+                <button
+                  className="btn ghost small"
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => setShowCounter((v) => !v)}
+                >
+                  Offer up
+                </button>
+              )}
           </>
         )}
         {status === "assigned" && (
@@ -171,6 +194,48 @@ export default function DeliveryCourierLegActions({
             {lowestBidCents !== null && lowestBidCents !== undefined && (
               <> Lowest bid so far: {formatPrice(lowestBidCents)}.</>
             )}
+          </p>
+        </div>
+      )}
+      {status === "pending" && showCounter && (
+        <div style={{ marginTop: 8 }}>
+          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
+            I'll do it for: $
+            <input
+              type="number"
+              min={
+                offeredFeeCents !== undefined
+                  ? (offeredFeeCents + 50) / 100
+                  : undefined
+              }
+              step={0.5}
+              value={counterDollars}
+              onChange={(e) => setCounterDollars(e.target.value)}
+              style={{ width: 80 }}
+              aria-label="Your counter-offer for this delivery"
+            />
+            <button
+              className="btn small"
+              type="button"
+              disabled={busy !== null || !counterDollars}
+              onClick={() =>
+                call(
+                  `/api/delivery/legs/${legId}/counter`,
+                  { counter_cents: Math.round(Number(counterDollars) * 100) },
+                  "counter"
+                )
+              }
+            >
+              {busy === "counter" ? "…" : "Send offer"}
+            </button>
+          </label>
+          <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+            Nobody&apos;s bitten at{" "}
+            {offeredFeeCents !== undefined
+              ? formatPrice(offeredFeeCents)
+              : "the offered amount"}
+            , so you can ask for more. The customer has to accept —
+            nothing is yours until they do.
           </p>
         </div>
       )}

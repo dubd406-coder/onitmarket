@@ -98,7 +98,10 @@ export default async function PlacePage({
               fee are added at checkout — you set the delivery fee
               for each place (from $10), and couriers can take it
               or bid lower to win the delivery — bidding runs for
-              15 minutes after you order, lowest bid wins.
+              15 minutes after you order, lowest bid wins. If no
+              courier bites, one may offer to do it for a little
+              more — you decide, and you only pay the extra if you
+              accept.
             </p>
             {available.length === 0 ? (
               <p className="muted">No items available right now.</p>

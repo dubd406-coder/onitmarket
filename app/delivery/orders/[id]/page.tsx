@@ -11,6 +11,9 @@ import {
   type DeliveryOrder,
 } from "@/lib/delivery-types";
 import { formatPrice } from "@/lib/delivery-pricing";
+import DeliveryCounterOffers, {
+  type CounterOffer,
+} from "@/components/DeliveryCounterOffers";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +49,50 @@ export default async function OrderDetailPage({
 
   const currentStep = ORDER_FLOW.indexOf(order.status);
   const cancelled = order.status === "cancelled";
+
+  // Courier counter-offers up on still-pending legs: a courier asked
+  // for more than the offered fee because nobody bit. The customer
+  // accepts (paying only the extra) or declines here. Pre-migration
+  // -016 no 'counter_open' rows can exist, so this is simply empty.
+  const pendingLegs = (order.delivery_legs ?? []).filter(
+    (leg) => leg.status === "pending"
+  );
+  let counterOffers: CounterOffer[] = [];
+  if (pendingLegs.length > 0 && !cancelled) {
+    const { data: counterRows } = await service!
+      .from("delivery_leg_bids")
+      .select("id, leg_id, bid_cents, courier:profiles(username)")
+      .in(
+        "leg_id",
+        pendingLegs.map((leg) => leg.id)
+      )
+      .eq("status", "counter_open")
+      .order("bid_cents", { ascending: true });
+    const legById = new Map(pendingLegs.map((leg) => [leg.id, leg]));
+    counterOffers = (
+      (counterRows as unknown as
+        | {
+            id: string;
+            leg_id: string;
+            bid_cents: number;
+            courier: { username: string | null } | null;
+          }[]
+        | null) ?? []
+    )
+      .map((row) => {
+        const leg = legById.get(row.leg_id);
+        if (!leg) return null;
+        return {
+          id: row.id,
+          legId: row.leg_id,
+          placeName: leg.partner?.name ?? "A place",
+          counterCents: row.bid_cents,
+          offeredCents: leg.offered_fee_cents ?? leg.fee_cents,
+          courierUsername: row.courier?.username ?? null,
+        };
+      })
+      .filter((o): o is CounterOffer => o !== null);
+  }
 
   return (
     <section className="section white">
@@ -92,6 +139,7 @@ export default async function OrderDetailPage({
 
         <div className="detail">
           <div>
+            <DeliveryCounterOffers offers={counterOffers} />
             <div className="card" style={{ marginBottom: 16 }}>
               <h3>Items</h3>
               {(order.order_items ?? []).map((item) => (

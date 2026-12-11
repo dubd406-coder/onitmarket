@@ -6,6 +6,7 @@ import {
   isStripeConfigured,
 } from "@/lib/stripe";
 import { getServiceSupabase } from "@/lib/supabase-server";
+import { settleCounterOffer } from "@/lib/delivery-bidding";
 
 export const dynamic = "force-dynamic";
 
@@ -17,9 +18,14 @@ export const dynamic = "force-dynamic";
  *
  * Events handled:
  *   checkout.session.completed        → order paid ("placed"), legs
- *                                     active and claimable by couriers
+ *                                     active and claimable by couriers;
+ *                                     a counter-offer difference payment
+ *                                     (metadata.counter_bid_id) instead
+ *                                     assigns that leg to the courier
  *   checkout.session.async_payment_failed → order cancelled
  *   checkout.session.expired          → order cancelled
+ * Counter-offer sessions never cancel the order on expiry/failure —
+ * the leg just stays pending and the customer can retry or decline.
  * Anything else is logged and ignored (200, no crash).
  *
  * Configure the endpoint in Stripe (Dashboard → Developers →
@@ -74,6 +80,21 @@ export async function POST(request: Request) {
 
   if (event.type === "checkout.session.completed") {
     const session = event.data.object as Stripe.Checkout.Session;
+
+    // Counter-offer difference payment: the customer accepted a
+    // courier's offer up and paid the extra. Assign the leg at the
+    // counter-offer amount (or refund the difference if the leg was
+    // claimed meanwhile). Never touches the order's status.
+    const counterBidId = session.metadata?.counter_bid_id;
+    if (counterBidId) {
+      const paymentIntentId =
+        typeof session.payment_intent === "string"
+          ? session.payment_intent
+          : session.payment_intent?.id ?? null;
+      await settleCounterOffer(service, counterBidId, paymentIntentId);
+      return NextResponse.json({ received: true });
+    }
+
     const orderId = session.metadata?.order_id;
     const paymentIntentId =
       typeof session.payment_intent === "string"
@@ -166,6 +187,11 @@ export async function POST(request: Request) {
     event.type === "checkout.session.expired"
   ) {
     const session = event.data.object as Stripe.Checkout.Session;
+    // A counter-offer checkout expiring/failing changes nothing:
+    // the order stays placed, the leg stays pending.
+    if (session.metadata?.counter_bid_id) {
+      return NextResponse.json({ received: true });
+    }
     const orderId = session.metadata?.order_id;
     if (orderId) {
       // Only cancel orders still waiting for payment.

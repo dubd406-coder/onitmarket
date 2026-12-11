@@ -110,11 +110,17 @@ export async function POST(
       { status: 409 }
     );
   }
-  // Claiming at the offered fee beats every open bid on the leg.
+  // Claiming at the offered fee beats every open bid on the leg —
+  // and every counter-offer up waiting on the customer.
   await service
     .from("delivery_leg_bids")
     .update({ status: "lost" })
     .eq("leg_id", id)
     .eq("status", "open");
+  await service
+    .from("delivery_leg_bids")
+    .update({ status: "lost" })
+    .eq("leg_id", id)
+    .eq("status", "counter_open");
   return NextResponse.json({ ok: true, leg_id: id, agreed_fee_cents: agreedCents });
 }

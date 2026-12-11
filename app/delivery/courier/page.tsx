@@ -181,7 +181,9 @@ export default async function CourierPage({
               each leg — customers set the offer, from $10 up, and you
               can take it or bid lower to win it — bidding is open for
               15 minutes after an order is placed, and accepting at the
-              offered amount works anytime. You&apos;ll need to
+              offered amount works anytime. If nobody bites, you can
+              also offer up and ask for more — the customer decides.
+              You&apos;ll need to
               set up payouts (Stripe Connect) so the money can reach
               your bank account.
             </p>
