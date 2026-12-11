@@ -85,14 +85,16 @@ export default async function CourierPage({
   }
   const { data: profile } = await service!
     .from("profiles")
-    .select("role, stripe_onboarding_complete")
+    .select("role, roles, stripe_onboarding_complete")
     .eq("id", user.id)
     .single();
   const profileRow = profile as {
     role?: string;
+    roles?: string[];
     stripe_onboarding_complete?: boolean;
   } | null;
-  const isCourier = profileRow?.role === "courier";
+  const isCourier =
+    profileRow?.roles?.includes("courier") || profileRow?.role === "courier";
   const payoutsReady = Boolean(profileRow?.stripe_onboarding_complete);
 
   // Available legs: pending, and the order is paid (placed or later).
@@ -214,8 +216,9 @@ export default async function CourierPage({
                           <div>
                             <strong>{leg.partner?.name ?? "A place"}</strong>
                             <div className="muted" style={{ fontSize: 13 }}>
-                              {leg.partner?.address ?? ""}
-                              {leg.partner?.city ? `, ${leg.partner.city}` : ""}
+                              {[leg.partner?.address, leg.partner?.city]
+                                .filter(Boolean)
+                                .join(", ")}
                               {" · "}
                               Order #{leg.order_id.slice(0, 8)} ·{" "}
                               {leg.order

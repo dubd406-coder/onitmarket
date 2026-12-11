@@ -40,7 +40,9 @@ export default function DeliveryMenuManager({
 
   async function addItem(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
+    if (busy) return;
+    const formEl = e.currentTarget;
+    const form = new FormData(formEl);
     const ok = await call("/api/delivery/menu-items", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -54,7 +56,7 @@ export default function DeliveryMenuManager({
       }),
     });
     if (ok) {
-      e.currentTarget.reset();
+      formEl.reset();
       router.refresh();
     }
   }

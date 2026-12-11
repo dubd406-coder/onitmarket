@@ -121,10 +121,27 @@ export async function POST(request: Request) {
     );
   }
 
-  // Listing a place makes you a partner.
+  // Listing a place makes you a partner (without dropping any
+  // courier role — one account can be customer, partner, courier).
+  const { data: existingProfile } = await service
+    .from("profiles")
+    .select("role, roles")
+    .eq("id", user.id)
+    .single();
+  const prevProfile = existingProfile as {
+    role?: string;
+    roles?: string[];
+  } | null;
+  const roles = Array.from(
+    new Set([
+      ...(prevProfile?.roles ?? []),
+      ...(prevProfile?.role ? [prevProfile.role] : []),
+      "partner",
+    ])
+  );
   await service
     .from("profiles")
-    .update({ role: "partner" })
+    .update({ role: "partner", roles })
     .eq("id", user.id);
 
   return NextResponse.json({ partner_id: (result.data as { id: string }).id });

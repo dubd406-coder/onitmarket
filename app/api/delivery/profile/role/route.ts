@@ -59,9 +59,18 @@ export async function POST(request: Request) {
       );
     }
   }
+  const { data: existing } = await service
+    .from("profiles")
+    .select("role, roles")
+    .eq("id", user.id)
+    .single();
+  const prev = existing as { role?: string; roles?: string[] } | null;
+  const roles = Array.from(
+    new Set([...(prev?.roles ?? []), ...(prev?.role ? [prev.role] : []), role])
+  );
   const { error } = await service
     .from("profiles")
-    .update({ role })
+    .update({ role, roles })
     .eq("id", user.id);
   if (error) {
     return NextResponse.json(

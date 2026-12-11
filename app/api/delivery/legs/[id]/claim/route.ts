@@ -42,10 +42,11 @@ export async function POST(
 
   const { data: profile } = await service
     .from("profiles")
-    .select("role")
+    .select("role, roles")
     .eq("id", user.id)
     .single();
-  if ((profile as { role?: string } | null)?.role !== "courier") {
+  const prof = profile as { role?: string; roles?: string[] } | null;
+  if (!(prof?.roles?.includes("courier") || prof?.role === "courier")) {
     return NextResponse.json(
       { error: "Only couriers can claim deliveries. Switch your role to courier first." },
       { status: 403 }
@@ -54,7 +55,7 @@ export async function POST(
 
   const { data: leg } = await service
     .from("delivery_legs")
-    .select("id, status, order_id, fee_cents, offered_fee_cents, delivery_orders(status)")
+    .select("id, status, order_id, fee_cents, offered_fee_cents, orders:delivery_orders(status)")
     .eq("id", id)
     .single();
   if (!leg) {
