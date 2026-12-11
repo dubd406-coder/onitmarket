@@ -111,6 +111,11 @@ export interface Listing {
       Null = never promoted. Expired promotions drop back on their
       own — nothing has to unset the column. */
   promoted_until?: string | null;
+  /** True when an auction ended below its reserve price — no sale
+      (migration 017). Public outcome only; the reserve amount
+      itself lives in the owner-only auction_reserves table and
+      is never shown to buyers. */
+  reserve_not_met?: boolean | null;
   created_at: string;
   updated_at: string;
   category?: Category | null;
@@ -165,9 +170,29 @@ export interface Bid {
   work_description?: string | null;
   /** Optional note from the bidder (job quotes, combo details). */
   message?: string | null;
+  /** Outcome once a winner is decided (migration 017). Absent on
+      rows written before the migration — treat as "open". */
+  status?: "open" | "won" | "lost";
   created_at: string;
   bidder?: Profile | null;
   listing?: Listing | null;
+}
+
+/**
+ * A seller's reserve price on an auction (migration 017). The
+ * amount is owner-only: this row must never be sent to buyers —
+ * they only see "Reserve met" / "Reserve not met".
+ */
+export interface AuctionReserve {
+  listing_id: string;
+  seller_id: string;
+  /** Active, paid-for reserve in cents; null = none in force. */
+  reserve_cents: number | null;
+  /** Asked-for reserve awaiting the $1 fee payment. */
+  pending_reserve_cents: number | null;
+  stripe_checkout_session_id: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export type TradeType = "item-for-item" | "item-for-work" | "work-for-work";

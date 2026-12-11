@@ -21,15 +21,21 @@ export const dynamic = "force-dynamic";
  *                                     (or promotion activated, when
  *                                     metadata.type is "promotion";
  *                                     or appraisal marked paid, when
- *                                     metadata.type is "appraisal")
+ *                                     metadata.type is "appraisal";
+ *                                     or reserve price activated, when
+ *                                     metadata.type is "reserve")
  *   checkout.session.async_payment_failed → order cancelled
  *                                     (or pending promotion removed;
  *                                     an appraisal session just stays
- *                                     unpaid and payable)
+ *                                     unpaid and payable; a pending
+ *                                     reserve is dropped, any reserve
+ *                                     already in force stays)
  *   checkout.session.expired          → order cancelled
  *                                     (or pending promotion removed;
  *                                     an appraisal session just stays
- *                                     unpaid and payable)
+ *                                     unpaid and payable; a pending
+ *                                     reserve is dropped, any reserve
+ *                                     already in force stays)
  * Anything else is logged and ignored (200, no crash).
  *
  * Configure the endpoint in Stripe (Dashboard → Developers →
@@ -92,6 +98,14 @@ export async function POST(request: Request) {
     // metadata.type is "appraisal".
     if (session.metadata?.type === "appraisal") {
       await markAppraisalPaid(session, service);
+      return NextResponse.json({ received: true });
+    }
+
+    // Reserve-price fee (Dec 11, 2026): activate the pending
+    // reserve ONLY on a completed session — never on an unpaid
+    // one. The session's metadata.type is "reserve".
+    if (session.metadata?.type === "reserve") {
+      await activateReserve(session, service);
       return NextResponse.json({ received: true });
     }
 
@@ -207,6 +221,20 @@ export async function POST(request: Request) {
     // A failed/expired appraisal session never marks the appraisal
     // paid — the request stays unpaid and payable, so just return.
     if (session.metadata?.type === "appraisal") {
+      return NextResponse.json({ received: true });
+    }
+
+    // A failed/expired reserve session never activates the pending
+    // reserve — drop the pending amount so it doesn't linger. A
+    // reserve already in force is untouched.
+    if (session.metadata?.type === "reserve") {
+      await service
+        .from("auction_reserves")
+        .update({
+          pending_reserve_cents: null,
+          stripe_checkout_session_id: null,
+        })
+        .eq("stripe_checkout_session_id", session.id);
       return NextResponse.json({ received: true });
     }
 
@@ -373,4 +401,49 @@ async function markAppraisalPaid(
     .update({ paid: true, stripe_session_id: session.id })
     .eq("id", appraisal.id)
     .eq("paid", false);
+}
+
+/**
+ * Activate a paid reserve price (Dec 11, 2026). Called only from
+ * checkout.session.completed, so a reserve can never take effect
+ * on an unpaid session.
+ *
+ * - Finds the reserve row by this session's id, so a stale session
+ *   can't activate a newer pending amount the seller hasn't paid
+ *   for yet.
+ * - Idempotent: once the pending amount is promoted (or dropped),
+ *   a duplicate delivery finds nothing pending and does nothing.
+ */
+async function activateReserve(
+  session: Stripe.Checkout.Session,
+  service: NonNullable<ReturnType<typeof getServiceSupabase>>
+): Promise<void> {
+  type WebhookReserve = {
+    listing_id: string;
+    pending_reserve_cents: number | null;
+  };
+  const { data } = await service
+    .from("auction_reserves")
+    .select("listing_id, pending_reserve_cents")
+    .eq("stripe_checkout_session_id", session.id)
+    .single();
+  const reserve = (data as unknown as WebhookReserve | null) ?? null;
+  if (!reserve) {
+    console.error(
+      "[stripe webhook] checkout.session.completed (reserve) with no matching reserve:",
+      session.id
+    );
+    return;
+  }
+  if (!reserve.pending_reserve_cents) return;
+
+  await service
+    .from("auction_reserves")
+    .update({
+      reserve_cents: reserve.pending_reserve_cents,
+      pending_reserve_cents: null,
+      stripe_checkout_session_id: null,
+    })
+    .eq("listing_id", reserve.listing_id)
+    .eq("stripe_checkout_session_id", session.id);
 }

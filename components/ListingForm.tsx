@@ -257,6 +257,10 @@ export default function ListingForm({
       // without them and the listing just takes money, like before.
       accepted_offer_types: acceptedTypes,
       listing_kind: isJobAuction ? ("job" as const) : ("item" as const),
+      // Relisting an auction that ended below its reserve clears
+      // the unsold flag (migration 017; stripped on retry below
+      // if the column doesn't exist yet).
+      reserve_not_met: false,
     };
 
     // Save once, with the new columns; if the database doesn't have
@@ -286,8 +290,12 @@ export default function ListingForm({
 
       let saved = await saveListing(payload);
       if (saved.error && isMissingColumnError(saved.error)) {
-        const { accepted_offer_types: _a, listing_kind: _k, ...legacy } =
-          payload;
+        const {
+          accepted_offer_types: _a,
+          listing_kind: _k,
+          reserve_not_met: _r,
+          ...legacy
+        } = payload;
         saved = await saveListing(legacy as typeof payload);
       }
       if (saved.error) throw saved.error;
@@ -601,6 +609,15 @@ export default function ListingForm({
             No auction drags on forever — {MAX_AUCTION_HOURS} hours maximum,
             from the start time (or from now if you leave the start blank).
           </p>
+          {values.listing_kind !== "job" && (
+            <p className="muted" style={{ fontSize: 13, margin: "4px 0 0" }}>
+              🎯 Want a floor price? After publishing, you can set a reserve
+              price on your listing page for a one-time $1.00 fee — if
+              bidding ends below it, the item doesn&apos;t sell. Buyers see
+              only whether the reserve is met, never the amount. You can
+              also accept any bid early instead of waiting for the clock.
+            </p>
+          )}
         </>
       )}
 

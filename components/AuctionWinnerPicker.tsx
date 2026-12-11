@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatPrice } from "@/lib/demo-data";
 import { bidSummary, bidTypeLabel, bidTypeOf, isJobAuction } from "@/lib/auction";
+import { bidBelowReserve } from "@/lib/reserve";
 import type { Bid, Listing } from "@/lib/types";
 
 /**
@@ -15,9 +16,14 @@ import type { Bid, Listing } from "@/lib/types";
 export default function AuctionWinnerPicker({
   listing,
   bids,
+  reserveCents = null,
 }: {
   listing: Listing;
   bids: Bid[];
+  /** The seller's own reserve amount — owner view only. Picking a
+      bid whose cash part is below it is allowed (the item/work
+      value is the seller's call) but warned about explicitly. */
+  reserveCents?: number | null;
 }) {
   const router = useRouter();
   const [selectedId, setSelectedId] = useState<string>(bids[0]?.id ?? "");
@@ -85,6 +91,9 @@ export default function AuctionWinnerPicker({
               />
               <span className="pill">{bidTypeLabel(bidTypeOf(b))}</span>
               <strong>@{b.bidder?.username ?? "bidder"}</strong>
+              {bidBelowReserve(reserveCents, b) && (
+                <span className="tag">Cash part below your reserve</span>
+              )}
             </div>
             <p style={{ margin: "8px 0 0", fontWeight: 800 }}>
               {bidSummary(b, formatPrice)}
@@ -98,6 +107,17 @@ export default function AuctionWinnerPicker({
           </label>
         ))}
       </div>
+      {(() => {
+        const selected = bids.find((b) => b.id === selectedId);
+        return selected && bidBelowReserve(reserveCents, selected) && reserveCents ? (
+          <p className="form-error">
+            ⚠️ This bid&apos;s cash part is below your reserve price of{" "}
+            {formatPrice(reserveCents)}. The item or work part may make up
+            the difference — that&apos;s your call — but the cash alone
+            doesn&apos;t reach your reserve.
+          </p>
+        ) : null;
+      })()}
       {error && <p className="form-error">{error}</p>}
       <button className="btn" type="submit" disabled={saving || bids.length === 0}>
         {saving ? "Picking winner…" : "Pick this bid as the winner"}

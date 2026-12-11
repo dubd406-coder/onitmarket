@@ -26,7 +26,8 @@ import {
   tradeStatusLabel,
   tradeTypeLabel,
 } from "@/lib/auction";
-import { finalizeAuctionIfEnded } from "@/lib/auction-server";
+import { finalizeAuctionIfEnded, getAuctionReserve } from "@/lib/auction-server";
+import { getReserveFeeCents, reserveMet } from "@/lib/reserve";
 import type { Bid, Listing, Offer, Order, TradeProposal } from "@/lib/types";
 import OfferForm from "@/components/OfferForm";
 import MessageBox from "@/components/MessageBox";
@@ -39,6 +40,8 @@ import TradeForm from "@/components/TradeForm";
 import TradeActions from "@/components/TradeActions";
 import PayNowButton from "@/components/PayNowButton";
 import PromoteButton from "@/components/PromoteButton";
+import ReservePriceForm from "@/components/ReservePriceForm";
+import EarlyAcceptBids from "@/components/EarlyAcceptBids";
 
 export const dynamic = "force-dynamic";
 
@@ -102,10 +105,10 @@ export default async function ListingDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ promote?: string }>;
+  searchParams: Promise<{ promote?: string; reserve?: string }>;
 }) {
   const { id } = await params;
-  const { promote } = await searchParams;
+  const { promote, reserve: reserveParam } = await searchParams;
   let listing = await getListing(id);
   if (!listing) notFound();
 
@@ -124,10 +127,20 @@ export default async function ListingDetailPage({
     !isDemo &&
     listing.auction_ends_at &&
     new Date(listing.auction_ends_at) <= new Date() &&
-    !listing.auction_winner_id
+    !listing.auction_winner_id &&
+    !listing.reserve_not_met
   ) {
     listing = await finalizeAuctionIfEnded(listing, bids);
   }
+
+  // Reserve price (migration 017). The amount is owner-only and
+  // read server-side; buyers only ever get met / not met.
+  const reserve =
+    listing.listing_type === "auction" && !isDemo
+      ? await getAuctionReserve(listing.id)
+      : null;
+  const activeReserveCents = reserve?.reserve_cents ?? null;
+  const isReserveMet = reserveMet(activeReserveCents, bids);
 
   let myOffer: Offer | null = null;
   if (user && !isOwner && !isDemo && isSupabaseConfigured()) {
@@ -235,6 +248,19 @@ export default async function ListingDetailPage({
           <div className="notice" style={{ marginBottom: 16 }}>
             Promotion checkout was cancelled — your listing wasn&apos;t
             charged and nothing changed.
+          </div>
+        )}
+        {reserveParam === "cancelled" && (
+          <div className="notice" style={{ marginBottom: 16 }}>
+            Reserve checkout was cancelled — you weren&apos;t charged and
+            your reserve didn&apos;t change.
+          </div>
+        )}
+        {reserveParam === "paid" && (
+          <div className="notice" style={{ marginBottom: 16 }}>
+            Reserve fee paid — your reserve price takes effect as soon as
+            the payment clears, usually within a few seconds. Refresh if
+            it doesn&apos;t show yet.
           </div>
         )}
         <div className="detail">
@@ -417,6 +443,25 @@ export default async function ListingDetailPage({
               )}
             </div>
 
+            {isOwner && isAuction && !isJob && !isDemo && listing.status === "active" && !listing.auction_winner_id && auctionState !== "ended" && (
+              <div className="card">
+                <h3 style={{ marginTop: 0 }}>Reserve price 🎯</h3>
+                {isStripeConfigured() ? (
+                  <ReservePriceForm
+                    listingId={listing.id}
+                    reserveCents={activeReserveCents}
+                    pendingReserveCents={reserve?.pending_reserve_cents ?? null}
+                    feeCents={getReserveFeeCents()}
+                  />
+                ) : (
+                  <p className="muted">
+                    Payments aren&apos;t connected yet — reserve prices will
+                    be available once Stripe is set up.
+                  </p>
+                )}
+              </div>
+            )}
+
             {!isAuction && !isOwner && !isDemo && listing.status === "active" && listing.price_cents !== null && (
               <div className="card">
                 {isFree ? (
@@ -494,6 +539,12 @@ export default async function ListingDetailPage({
                     {listing.price_cents !== null && (
                       <p>Starting bid: <strong>{formatPrice(listing.price_cents)}</strong></p>
                     )}
+                    {isReserveMet !== null && (
+                      <p className="muted">
+                        🎯 This auction has a reserve price — bidding has to
+                        reach it for the item to sell.
+                      </p>
+                    )}
                   </>
                 )}
                 {auctionState === "live" && listing.auction_ends_at && (
@@ -523,6 +574,13 @@ export default async function ListingDetailPage({
                         {mixed && bids.length > 0 && " (cash, items, and work)"}
                       </p>
                     )}
+                    {isReserveMet !== null && (
+                      <p className={isReserveMet ? "form-ok" : "muted"} style={{ marginTop: 8 }}>
+                        {isReserveMet
+                          ? "🎯 Reserve met — this item will sell to the winning bid."
+                          : "🎯 Reserve not met yet — bidding has to reach the seller's reserve price for this item to sell."}
+                      </p>
+                    )}
                     {amTopBidder && (
                       <p className="form-ok">🎉 You&apos;re the top bidder right now.</p>
                     )}
@@ -530,7 +588,16 @@ export default async function ListingDetailPage({
                       <p className="form-ok">🎉 You have the lowest quote right now.</p>
                     )}
                     {isOwner ? (
-                      <p className="muted">This is your auction.</p>
+                      <>
+                        <p className="muted">This is your auction.</p>
+                        {!isDemo && bids.length > 0 && (
+                          <EarlyAcceptBids
+                            listingId={listing.id}
+                            bids={bids}
+                            reserveCents={activeReserveCents}
+                          />
+                        )}
+                      </>
                     ) : user ? (
                       <BidForm listing={listing} minBidCents={minNextBidCents(listing, bids)} />
                     ) : (
@@ -545,14 +612,37 @@ export default async function ListingDetailPage({
                 )}
                 {auctionState === "ended" && (
                   <>
-                    {listing.awaiting_seller_choice ? (
+                    {listing.reserve_not_met ? (
+                      <>
+                        <p className="muted" style={{ fontSize: 15 }}>
+                          🎯 This auction ended below the seller&apos;s
+                          reserve price, so the item didn&apos;t sell.
+                        </p>
+                        {isOwner && (
+                          <p className="muted">
+                            Want to run it again?{" "}
+                            <Link
+                              href={`/listings/${listing.id}/edit`}
+                              style={{ fontWeight: 800, textDecoration: "underline" }}
+                            >
+                              Edit this listing
+                            </Link>{" "}
+                            and pick a new auction length to relist it.
+                          </p>
+                        )}
+                      </>
+                    ) : listing.awaiting_seller_choice ? (
                       isOwner ? (
                         <>
                           <p className="form-ok" style={{ fontSize: 15 }}>
                             🏆 Auction ended — pick the winning bid below.
                           </p>
                           {!isDemo && (
-                            <AuctionWinnerPicker listing={listing} bids={bids} />
+                            <AuctionWinnerPicker
+                              listing={listing}
+                              bids={bids}
+                              reserveCents={activeReserveCents}
+                            />
                           )}
                         </>
                       ) : (
