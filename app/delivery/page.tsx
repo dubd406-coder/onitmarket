@@ -38,11 +38,11 @@ async function getPartners(
     const { data, error } = await req;
     // The delivery tables don't exist until migration 010 is run —
     // fall back to the example places instead of an empty page.
-    if (error) return { partners: filterDemo(category, query), demo: true };
+    if (error) return { partners: [], demo: false };
     if (!data || data.length === 0) return { partners: [], demo: false };
     return { partners: data as unknown as DeliveryPartner[], demo: false };
   } catch {
-    return { partners: filterDemo(category, query), demo: true };
+    return { partners: [], demo: false };
   }
 }
 

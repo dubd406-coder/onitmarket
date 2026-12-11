@@ -25,10 +25,10 @@ async function getFeaturedListings(): Promise<Listing[]> {
       .eq("status", "active")
       .order("created_at", { ascending: false })
       .limit(20);
-    if (error || !data || data.length === 0) return DEMO_LISTINGS;
+    if (error || !data || data.length === 0) return [];
     return sortPromotedFirst(data as unknown as Listing[]).slice(0, 6);
   } catch {
-    return DEMO_LISTINGS;
+    return [];
   }
 }
 
@@ -47,10 +47,10 @@ async function getFreeListings(): Promise<Listing[]> {
       .eq("price_cents", 0)
       .order("created_at", { ascending: false })
       .limit(6);
-    if (error || !data) return DEMO_LISTINGS.filter(isFreeListing);
+    if (error || !data) return [];
     return sortPromotedFirst(data as unknown as Listing[]);
   } catch {
-    return DEMO_LISTINGS.filter(isFreeListing);
+    return [];
   }
 }
 
@@ -254,11 +254,18 @@ export default async function Home() {
                 " The listings below are examples until the backend is connected."}
             </p>
           </div>
-          <div className="grid">
-            {listings.map((listing) => (
-              <ListingCard key={listing.id} listing={listing} />
-            ))}
-          </div>
+          {listings.length > 0 ? (
+            <div className="grid">
+              {listings.map((listing) => (
+                <ListingCard key={listing.id} listing={listing} />
+              ))}
+            </div>
+          ) : (
+            <p className="muted">
+              No listings yet — the marketplace is open and the first
+              sellers are signing up. Be the first to list something.
+            </p>
+          )}
           <p style={{ marginTop: 20 }}>
             <Link className="btn dark" href="/browse">
               Browse all listings →

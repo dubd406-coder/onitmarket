@@ -8,7 +8,7 @@ import type { Category, Listing } from "@/lib/types";
 import ListingCard from "@/components/ListingCard";
 
 export default function BrowsePage() {
-  const [listings, setListings] = useState<Listing[]>(DEMO_LISTINGS);
+  const [listings, setListings] = useState<Listing[]>(isSupabaseConfigured() ? [] : DEMO_LISTINGS);
   const [categories, setCategories] = useState<Category[]>(DEMO_CATEGORIES);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");

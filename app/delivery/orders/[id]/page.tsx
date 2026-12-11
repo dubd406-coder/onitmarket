@@ -33,7 +33,7 @@ export default async function OrderDetailPage({
   const { data, error } = await service!
     .from("delivery_orders")
     .select(
-      "*, order_items(*, partner:delivery_partners(*)), delivery_legs(*, partner:delivery_partners(*), courier:profiles(*))"
+      "*, order_items:delivery_order_items(*, partner:delivery_partners(*)), delivery_legs(*, partner:delivery_partners(*), courier:profiles(*))"
     )
     .eq("id", id)
     .single();
