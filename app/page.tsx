@@ -530,9 +530,9 @@ export default async function Home() {
             </div>
           </div>
           <div className="notice">
-            <strong>Payments are live:</strong> secure card checkout and
-            fast payouts — verified sellers get paid when their item ships
-            with tracking. The ONIT Market Card is still to come.
+            <strong>Secure checkout:</strong> card payments through Stripe,
+            with fast payouts — verified sellers get paid when their item
+            ships with tracking. The ONIT Market Card is still to come.
           </div>
         </div>
       </section>
