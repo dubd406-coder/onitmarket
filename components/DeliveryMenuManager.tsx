@@ -17,6 +17,7 @@ export default function DeliveryMenuManager({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<DeliveryMenuItem | null>(null);
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
 
   async function call(url: string, init: RequestInit) {
     setBusy(true);
@@ -90,7 +91,14 @@ export default function DeliveryMenuManager({
   }
 
   async function remove(item: DeliveryMenuItem) {
-    if (!window.confirm(`Remove "${item.name}" from the menu?`)) return;
+    // Two-tap inline confirm (no window.confirm — it is unreliable
+    // in in-app browsers and easy to dismiss by accident).
+    if (confirmRemoveId !== item.id) {
+      setConfirmRemoveId(item.id);
+      window.setTimeout(() => setConfirmRemoveId(null), 4000);
+      return;
+    }
+    setConfirmRemoveId(null);
     const ok = await call(`/api/delivery/menu-items?id=${item.id}`, {
       method: "DELETE",
     });
@@ -224,7 +232,9 @@ export default function DeliveryMenuManager({
                         type="button"
                         onClick={() => remove(item)}
                       >
-                        Remove
+                        {confirmRemoveId === item.id
+                          ? "Tap again to remove"
+                          : "Remove"}
                       </button>
                     </div>
                   </div>
