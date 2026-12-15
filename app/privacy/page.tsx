@@ -14,7 +14,7 @@ export default function PrivacyPage() {
         <div className="intro">
           <div className="eyebrow">Legal</div>
           <h2>Privacy Policy</h2>
-          <p className="muted">Last updated: December 1, 2026</p>
+          <p className="muted">Last updated: December 15, 2026</p>
         </div>
 
         <div style={{ maxWidth: 720, display: "grid", gap: 24 }}>
@@ -36,9 +36,11 @@ export default function PrivacyPage() {
                 <strong>Account information</strong> — your email
                 address and the username you choose when you sign up.
                 If you sign in with Google, we receive the basic
-                profile information Google shares for sign-in. It is
-                used only to create your account and is never shown
-                to other users — only your username is ever public.
+                profile information Google shares for sign-in. Your
+                username is your public identity by default. Your
+                real name is shown publicly only if you turn that
+                setting on yourself, and you can turn it off again.
+                Your email is never shown publicly.
               </li>
               <li>
                 <strong>Listings and photos</strong> — the items,

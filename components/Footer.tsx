@@ -19,7 +19,9 @@ export default function Footer() {
           <Link href="/#payments">Payments</Link>
           <p>
             <Link href="/affiliate-disclosure">Affiliate Disclosure</Link>{" "}
-            · <Link href="/privacy">Privacy</Link>
+            · <Link href="/privacy">Privacy</Link> ·{" "}
+            <Link href="/terms">Terms</Link> ·{" "}
+            <Link href="/community">Community</Link>
           </p>
           <p>© {year} ONIT Market</p>
         </div>
