@@ -1,4 +1,5 @@
 import Link from "next/link";
+import WaitlistForm from "@/components/WaitlistForm";
 
 export default function PassPage() {
   return (
@@ -115,6 +116,7 @@ export default function PassPage() {
             </Link>{" "}
             so you&apos;re ready on day one.
           </p>
+          <WaitlistForm source="pass" buttonLabel="Join Pass Waitlist" />
         </div>
       </div>
     </section>

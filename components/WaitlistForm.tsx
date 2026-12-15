@@ -3,7 +3,13 @@
 import { useState } from "react";
 
 /** Email capture form — saves to the `waitlist` table via /api/waitlist. */
-export default function WaitlistForm() {
+export default function WaitlistForm({
+  source = "landing",
+  buttonLabel = "Notify Me",
+}: {
+  source?: string;
+  buttonLabel?: string;
+} = {}) {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "saving" | "done" | "error">(
     "idle"
@@ -18,7 +24,7 @@ export default function WaitlistForm() {
       const res = await fetch("/api/waitlist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, source }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Could not save your email.");
@@ -44,7 +50,7 @@ export default function WaitlistForm() {
         aria-label="Email address"
       />
       <button className="btn" type="submit" disabled={status === "saving"}>
-        {status === "saving" ? "Saving…" : "Notify Me"}
+        {status === "saving" ? "Saving…" : buttonLabel}
       </button>
       {message && (
         <div id="status" className={status === "error" ? "form-error" : "form-ok"}>

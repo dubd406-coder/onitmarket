@@ -15,9 +15,12 @@ export async function POST(request: Request) {
   }
 
   let email: string;
+  let source = "landing";
   try {
     const body = await request.json();
     email = String(body.email ?? "").trim().toLowerCase();
+    const allowed = ["landing", "pass", "giveaway", "card"];
+    if (allowed.includes(String(body.source))) source = String(body.source);
   } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
@@ -34,7 +37,7 @@ export async function POST(request: Request) {
 
   const { error } = await supabase
     .from("waitlist")
-    .upsert({ email, source: "landing" }, { onConflict: "email" });
+    .upsert({ email, source }, { onConflict: "email" });
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
