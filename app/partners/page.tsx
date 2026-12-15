@@ -1,4 +1,4 @@
-import Link from "next/link";
+import PartnerInterestForm from "@/components/PartnerInterestForm";
 
 export default function PartnersPage() {
   return (
@@ -66,11 +66,7 @@ export default function PartnersPage() {
             agreement is shown before signup and accepted by you —
             nothing hidden, no percentages sprung later.
           </p>
-          <p>
-            <Link href="/delivery/partner/onboard" className="btn">
-              Become a Partner
-            </Link>
-          </p>
+          <PartnerInterestForm />
         </div>
       </div>
     </section>
