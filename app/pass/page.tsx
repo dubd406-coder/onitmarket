@@ -34,6 +34,9 @@ export default function PassPage() {
             </p>
             <p className="muted" style={{ fontSize: 13 }}>
               Paid monthly from your account. Cancel anytime.
+              Non-members pay full delivery from $4.99 by distance
+              plus a small service fee shown at checkout — no hidden
+              markups.
             </p>
           </div>
 
