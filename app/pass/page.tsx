@@ -36,7 +36,11 @@ export default function PassPage() {
               Paid monthly from your account. Cancel anytime.
               Non-members pay full delivery from $4.99 by distance
               plus a small service fee shown at checkout — no hidden
-              markups.
+              markups. Pass delivery covers food, groceries, and
+              small parcels up to 50 lb. Heavy or oversize items
+              (furniture, appliances, equipment) use courier
+              bidding at the real cost — members get a discount,
+              never free freight.
             </p>
           </div>
 
