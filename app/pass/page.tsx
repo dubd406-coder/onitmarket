@@ -26,10 +26,11 @@ export default function PassPage() {
             <span className="pill">EXAMPLE</span>
             <h3>OnIt Pass — $9.99/month</h3>
             <p>
-              Half-price delivery on food, groceries, marketplace
-              orders, and courier jobs, with a minimum order and a
-              monthly savings cap so it stays fair for everyone.
-              Member-only deals and early access to auctions.
+              $0 delivery on orders $35 and up, half-price delivery
+              under $35 — food, groceries, marketplace orders, and
+              courier jobs, with a monthly savings cap so it stays
+              fair for everyone. Member-only deals and early access
+              to auctions.
             </p>
             <p className="muted" style={{ fontSize: 13 }}>
               Paid monthly from your account. Cancel anytime.
@@ -84,9 +85,9 @@ export default function PassPage() {
             <div className="feature">
               <h3>2. Savings apply themselves</h3>
               <p>
-                Half-price delivery and member discounts show up at
-                checkout automatically. Nothing to clip, scan, or
-                remember.
+                $0 delivery over $35, half-price under $35, and
+                member discounts show up at checkout automatically.
+                Nothing to clip, scan, or remember.
               </p>
             </div>
             <div className="feature">
