@@ -32,6 +32,7 @@ export default async function Header() {
           <Link href="/catalog">Catalog</Link>
           <Link href="/pass">OnIt Pass</Link>
           <Link href="/giveaway">Giveaway</Link>
+          <Link href="/partners">For Businesses</Link>
           <Link href="/appraise">Appraise</Link>
           <Link href="/#trade">Barter &amp; Trade</Link>
           <Link href="/#auctions">Auctions</Link>
