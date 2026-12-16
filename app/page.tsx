@@ -64,16 +64,18 @@ export default async function Home() {
       <section className="hero">
         <div className="wrap hero-grid">
           <div>
-            <div className="eyebrow">More ways to make a deal</div>
+            <div className="eyebrow">The supermarket of the future</div>
             <h1>
-              One marketplace.
+              Everything you need.
               <br />
-              Endless possibilities.
+              One stop.
             </h1>
             <p>
-              Buy, sell, barter, trade items, exchange work, find local
-              services, or bid in timed auctions. On ONIT Market, you choose
-              how to make a deal.
+              Groceries and food, hardware and four wheelers, auctions,
+              trades, work, local businesses and your neighbors — one
+              cart, one checkout, delivered your way. Sick of store to
+              store, site to site, app to app? This is the first true
+              online supermarket.
             </p>
             <div className="actions">
               <Link className="btn" href="/browse">
@@ -90,7 +92,7 @@ export default async function Home() {
           </div>
 
           <div className="panel">
-            <div className="eyebrow">The ONIT difference</div>
+            <div className="eyebrow">Why it works</div>
             <div className="deal">
               <div>
                 <span className="icon">🛒</span>
@@ -152,12 +154,11 @@ export default async function Home() {
         <div className="wrap hero-grid">
           <div>
             <div className="eyebrow">Meet the mascot</div>
-            <h2>Hi, I&apos;m OnIt.</h2>
+            <h2>Your super guide.</h2>
             <p>
-              I&apos;m On It, the super guide for your super one-stop shop
-              — here to help you buy, sell, barter, trade, and bid. Come
-              get On It at onitmarket.com. Lowest fees, fastest payouts,
-              and deals done your way.
+              Here to help you buy, sell, barter, trade, and bid —
+              lowest fees, fastest payouts, deals done your way.
+              Everything you need is right here.
             </p>
             <div className="actions">
               <Link className="btn" href="/browse">
@@ -180,15 +181,15 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* Watch OnIt in action — pitch videos */}
+      {/* Watch it in action — pitch videos */}
       <section className="section white" id="videos">
         <div className="wrap">
           <div className="intro">
-            <div className="eyebrow">Watch OnIt in action</div>
+            <div className="eyebrow">Watch it in action</div>
             <h2>One stop, if you want it, get OnIt.</h2>
             <p className="muted">
               Auctions, trades, free appraisals, delivery, partner deals,
-              and the money card — everything OnIt Market does, with a
+              and the money card — everything here does, with a
               superhero doing the jobs.
             </p>
           </div>
@@ -218,7 +219,7 @@ export default async function Home() {
                 style={{ width: "100%", height: "auto", display: "block", borderRadius: 12 }}
               />
               <figcaption style={{ marginTop: 10, fontSize: 14 }}>
-                <strong>Superhero for Hire</strong> — OnIt does the jobs:
+                <strong>Superhero for Hire</strong> — he does the jobs:
                 auctioneer, trader, appraiser, delivery driver, deal
                 hunter, and card model.
               </figcaption>
@@ -233,7 +234,7 @@ export default async function Home() {
                 style={{ width: "100%", height: "auto", display: "block", borderRadius: 12 }}
               />
               <figcaption style={{ marginTop: 10, fontSize: 14 }}>
-                <strong>The Old Way vs. the OnIt Way</strong> — the old
+                <strong>The Old Way vs. the Better Way</strong> — the old
                 way, side by side with the better way, in every scene.
               </figcaption>
             </figure>
@@ -312,7 +313,7 @@ export default async function Home() {
       <section className="section" id="delivery">
         <div className="wrap">
           <div className="intro">
-            <div className="eyebrow">OnIt Express delivery</div>
+            <div className="eyebrow">Local delivery</div>
             <h2>Hungry? Need it now? We&apos;ll bring it.</h2>
             <p className="muted">
               Order from local restaurants and stores that don&apos;t offer
