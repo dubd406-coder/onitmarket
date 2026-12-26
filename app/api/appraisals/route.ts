@@ -72,7 +72,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const estimate = estimateValue(category, condition);
+  const estimate = estimateValue(category, condition, `${title} ${description}`);
 
   // Detailed appraisals are free (price 0) — the request is
   // submitted for review right away, no payment step. If a price

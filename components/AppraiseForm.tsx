@@ -74,7 +74,7 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
   function onEstimate(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim()) return;
-    setEstimate(estimateValue(category, condition));
+    setEstimate(estimateValue(category, condition, `${title} ${brand} ${model} ${description}`));
     setRequestState("idle");
     setRequestError("");
     setAiState("idle");

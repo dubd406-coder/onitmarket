@@ -150,7 +150,7 @@ export async function POST(request: Request) {
       highCents = Math.round(lowCents * minRatio);
     }
     // Wildly outside the category guide → trust it less, say so.
-    const guide = estimateValue(category, condition as Condition);
+    const guide = estimateValue(category, condition as Condition, `${title} ${brand} ${description}`);
     const checks = Array.isArray(parsed.checks)
       ? parsed.checks
           .filter((c: unknown): c is string => typeof c === "string" && c.trim() !== "")

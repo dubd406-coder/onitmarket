@@ -250,7 +250,13 @@ footer p { color: #9ca3af; font-size: 13px; }
 .foot { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
 
 @media(max-width:760px) {
-  .navlinks { display: none; }
+  .nav { flex-wrap: wrap; padding: 10px 0; }
+  .navlinks {
+    order: 3; width: 100%; overflow-x: auto; flex-wrap: nowrap;
+    padding: 10px 2px 4px; gap: 16px; white-space: nowrap;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  .navlinks::-webkit-scrollbar { display: none; }
   .hero-grid { grid-template-columns: 1fr; }
   .grid { grid-template-columns: repeat(2,1fr); }
   .trade-grid { grid-template-columns: repeat(2,1fr); }
