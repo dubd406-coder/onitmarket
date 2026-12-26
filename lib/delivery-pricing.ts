@@ -45,7 +45,8 @@ export const MAX_OFFERED_FEE_CENTS = 10000;
  * a client component (the value must never reach the browser).
  */
 export function getMarkupPercentOrNull(): number | null {
-  const raw = Number(process.env.MARKUP_PERCENT);
+  const value = process.env.MARKUP_PERCENT?.trim();
+  const raw = value ? Number(value) : NaN;
   if (Number.isFinite(raw) && raw >= 0 && raw <= 100) return raw;
   return null;
 }
@@ -79,7 +80,8 @@ export function markupCents(subtotalCents: number): number {
 const DEFAULT_DELIVERY_FEE_PLATFORM_PERCENT = 10;
 
 export function getDeliveryFeePlatformPercent(): number {
-  const raw = Number(process.env.DELIVERY_FEE_PLATFORM_PERCENT);
+  const value = process.env.DELIVERY_FEE_PLATFORM_PERCENT?.trim();
+  const raw = value ? Number(value) : NaN;
   if (Number.isFinite(raw) && raw >= 0 && raw <= 100) return raw;
   return DEFAULT_DELIVERY_FEE_PLATFORM_PERCENT;
 }

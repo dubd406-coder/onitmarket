@@ -90,8 +90,21 @@ export interface Estimate {
   lowCents: number;
   highCents: number;
   midpointCents: number;
+  /** Guide-only confidence is always low — it is a category band,
+      not a price for the exact item. User sold comps can raise it. */
+  confidence: "low";
+  basis: string;
   /** What moves this item's value up or down within (or beyond) the range. */
   factors: string[];
+}
+
+/** Guide prices are rounded to sensible increments — no fake cents
+    precision on a broad category band. */
+export function formatGuidePrice(cents: number): string {
+  const dollars = cents / 100;
+  const step = dollars < 50 ? 1 : dollars < 500 ? 5 : dollars < 5000 ? 25 : 100;
+  const rounded = Math.max(step, Math.round(dollars / step) * step);
+  return `$${rounded.toLocaleString("en-US")}`;
 }
 
 function roundToDollar(cents: number): number {
@@ -131,7 +144,15 @@ export function estimateValue(
     "Demand — popular items sell near the top of the range; unusual items take longer to find the right buyer."
   );
 
-  return { lowCents, highCents, midpointCents, factors };
+  return {
+    lowCents,
+    highCents,
+    midpointCents,
+    confidence: "low",
+    basis:
+      "Typical prices for this category and condition — not a price for your exact item yet. Brand, model, and sold prices for the same item narrow it down.",
+    factors,
+  };
 }
 
 /**

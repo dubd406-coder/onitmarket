@@ -115,17 +115,22 @@ export async function POST(
 
   let transfer;
   try {
-    transfer = await stripe.transfers.create({
-      amount: payoutRow.amount_cents,
-      currency: (payoutRow.currency ?? "USD").toLowerCase(),
-      destination: accountId,
-      metadata: {
-        payout_id: payoutRow.id,
-        order_id: payoutRow.order_id ?? "",
-        leg_id: payoutRow.leg_id ?? "",
-        role: payoutRow.role,
+    // Idempotency key per payout: concurrent/retried calls return the
+    // SAME transfer instead of paying twice.
+    transfer = await stripe.transfers.create(
+      {
+        amount: payoutRow.amount_cents,
+        currency: (payoutRow.currency ?? "USD").toLowerCase(),
+        destination: accountId,
+        metadata: {
+          payout_id: payoutRow.id,
+          order_id: payoutRow.order_id ?? "",
+          leg_id: payoutRow.leg_id ?? "",
+          role: payoutRow.role,
+        },
       },
-    });
+      { idempotencyKey: `delivery-payout-${payoutRow.id}` }
+    );
   } catch (err) {
     await service
       .from("delivery_payouts")

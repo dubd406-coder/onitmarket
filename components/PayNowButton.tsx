@@ -12,14 +12,17 @@ import { useState } from "react";
 export default function PayNowButton({
   listingId,
   label = "Buy now",
+  stablecoinEnabled = false,
 }: {
   listingId: string;
   label?: string;
+  /** Server-passed flag (STABLECOIN_CHECKOUT_ENABLED). Off = card only. */
+  stablecoinEnabled?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function startCheckout() {
+  async function startCheckout(paymentMethod: "card" | "stablecoin" = "card") {
     setError("");
     setBusy(true);
     let res: Response;
@@ -27,7 +30,7 @@ export default function PayNowButton({
       res = await fetch("/api/stripe/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ listing_id: listingId }),
+        body: JSON.stringify({ listing_id: listingId, payment_method: paymentMethod }),
       });
     } catch {
       setBusy(false);
@@ -48,9 +51,24 @@ export default function PayNowButton({
 
   return (
     <div>
-      <button className="btn" disabled={busy} onClick={startCheckout}>
+      <button className="btn" disabled={busy} onClick={() => startCheckout("card")}>
         {busy ? "Starting checkout…" : label}
       </button>
+      {stablecoinEnabled && (
+        <>
+          <button
+            className="btn ghost"
+            disabled={busy}
+            onClick={() => startCheckout("stablecoin")}
+            style={{ marginLeft: 10 }}
+          >
+            Pay with USDC
+          </button>
+          <p className="muted" style={{ fontSize: 13, marginTop: 6 }}>
+            USDC payment settles in USD through Stripe.
+          </p>
+        </>
+      )}
       {error && (
         <p className="form-error" style={{ marginTop: 8 }}>
           {error}

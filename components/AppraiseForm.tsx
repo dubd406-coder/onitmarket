@@ -7,9 +7,11 @@ import { DEMO_CATEGORIES, formatPrice } from "@/lib/demo-data";
 import {
   CONDITIONS,
   estimateValue,
+  formatGuidePrice,
   type Condition,
   type Estimate,
 } from "@/lib/appraisal";
+import { compSearchLinks, parseCompPrices, summarizeComps } from "@/lib/comps";
 
 /**
  * AppraiseForm — the /appraise form. Public: anyone can get an
@@ -36,6 +38,10 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
     CONDITIONS.some((c) => c.value === prefillCondition) ? prefillCondition : "good"
   );
   const [description, setDescription] = useState("");
+  const [brand, setBrand] = useState("");
+  const [model, setModel] = useState("");
+  const [year, setYear] = useState("");
+  const [compsInput, setCompsInput] = useState("");
   const [askingPrice, setAskingPrice] = useState("");
   const [estimate, setEstimate] = useState<Estimate | null>(null);
   const [requestState, setRequestState] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -57,6 +63,13 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
     checks: string[];
   } | null>(null);
   const [aiError, setAiError] = useState("");
+
+  function invalidate() {
+    setEstimate(null);
+    setAiState("idle");
+    setAiResult(null);
+    setRequestState("idle");
+  }
 
   function onEstimate(e: React.FormEvent) {
     e.preventDefault();
@@ -80,18 +93,34 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
     if (!estimate) return;
     setRequestState("saving");
     setRequestError("");
-    const res = await fetch("/api/appraisals", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title: title.trim(),
-        category,
-        condition,
-        description: description.trim(),
-        askingPriceCents: askingPriceCents(),
-        listingId: prefillListing || null,
-      }),
-    });
+    let res: Response;
+    try {
+      res = await fetch("/api/appraisals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: title.trim(),
+          category,
+          condition,
+          description: [
+            brand.trim() && `Brand: ${brand.trim()}`,
+            model.trim() && `Model: ${model.trim()}`,
+            year.trim() && `Year: ${year.trim()}`,
+            description.trim(),
+            compsInput.trim() &&
+              `User-found sold prices (unverified): ${compsInput.trim()}`,
+          ]
+            .filter(Boolean)
+            .join("\n"),
+          askingPriceCents: askingPriceCents(),
+          listingId: prefillListing || null,
+        }),
+      });
+    } catch {
+      setRequestError("Couldn't reach the server. Please try again.");
+      setRequestState("error");
+      return;
+    }
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setSavedAppraisalId(data.id ?? null);
@@ -125,16 +154,27 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
   async function onAiAppraisal() {
     setAiState("loading");
     setAiError("");
-    const res = await fetch("/api/appraisals/ai-estimate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title: title.trim(),
-        category,
-        condition,
-        description: description.trim(),
-      }),
-    });
+    let res: Response;
+    try {
+      res = await fetch("/api/appraisals/ai-estimate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: title.trim(),
+          category,
+          condition,
+          description: description.trim(),
+          brand: brand.trim(),
+          model: model.trim(),
+          year: year.trim(),
+          compPricesCents: parseCompPrices(compsInput),
+        }),
+      });
+    } catch {
+      setAiError("Couldn't reach the server. Please try again.");
+      setAiState("error");
+      return;
+    }
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.available) {
       setAiResult({
@@ -162,7 +202,7 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
         ? "Your asking price is below the estimated range — you may be able to ask for more."
         : askingCents > estimate.highCents
           ? "Your asking price is above the estimated range — buyers may expect a lower price."
-          : "Your asking price is inside the estimated range."
+          : "Your asking price is inside a very wide category range — that alone doesn't mean the price is right. Sold prices for the same item are the real check."
       : null;
 
   return (
@@ -207,14 +247,14 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
           What is it?
           <input
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => { setTitle(e.target.value); invalidate(); }}
             placeholder="e.g. Vintage film camera"
             required
           />
         </label>
         <label>
           Category
-          <select value={category} onChange={(e) => setCategory(e.target.value)}>
+          <select value={category} onChange={(e) => { setCategory(e.target.value); invalidate(); }}>
             {DEMO_CATEGORIES.map((c) => (
               <option key={c.slug} value={c.slug}>
                 {c.emoji} {c.name}
@@ -226,7 +266,7 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
           Condition
           <select
             value={condition}
-            onChange={(e) => setCondition(e.target.value as Condition)}
+            onChange={(e) => { setCondition(e.target.value as Condition); invalidate(); }}
           >
             {CONDITIONS.map((c) => (
               <option key={c.value} value={c.value}>
@@ -235,13 +275,36 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
             ))}
           </select>
         </label>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
+          <label>
+            Brand (optional)
+            <input value={brand} onChange={(e) => { setBrand(e.target.value); invalidate(); }} placeholder="e.g. Canon" />
+          </label>
+          <label>
+            Model (optional)
+            <input value={model} onChange={(e) => { setModel(e.target.value); invalidate(); }} placeholder="e.g. AE-1" />
+          </label>
+          <label>
+            Year (optional)
+            <input value={year} onChange={(e) => { setYear(e.target.value); invalidate(); }} placeholder="e.g. 1978" />
+          </label>
+        </div>
         <label>
           Describe it (optional)
           <textarea
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Brand, model, year, what's included, any flaws…"
+            onChange={(e) => { setDescription(e.target.value); invalidate(); }}
+            placeholder="Working or untested? What's included (box, charger, manual)? Any flaws? What do the labels/markings say?"
             rows={3}
+          />
+        </label>
+        <label>
+          Sold prices you found for the same item (optional)
+          <input
+            value={compsInput}
+            onChange={(e) => { setCompsInput(e.target.value); invalidate(); }}
+            placeholder="e.g. 120, 95, 140 — sold prices, not asking prices"
+            inputMode="decimal"
           />
         </label>
         <label>
@@ -260,17 +323,48 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
 
       {estimate && (
         <div className="card">
-          <div style={{ fontSize: 13, fontWeight: 700, color: "var(--muted)" }}>
-            ESTIMATED VALUE
+          {(() => {
+            const comps = summarizeComps(parseCompPrices(compsInput));
+            return comps ? (
+              <>
+                <div style={{ fontSize: 13, fontWeight: 700, color: "var(--muted)" }}>
+                  BASED ON {comps.count} SOLD PRICE{comps.count === 1 ? "" : "S"} YOU FOUND
+                </div>
+                <div style={{ fontSize: 28, fontWeight: 900, marginTop: 4 }}>
+                  {formatGuidePrice(comps.lowCents)} – {formatGuidePrice(comps.highCents)}
+                </div>
+                <p className="muted" style={{ marginTop: 8 }}>
+                  Median sold price {formatGuidePrice(comps.medianCents)}.
+                  Confidence: {comps.confidence} — we haven't verified these
+                  sales, and condition/completeness differences matter.
+                  {comps.outliersCents.length > 0 &&
+                    " One or more prices looked like outliers and were left out of the range."}
+                </p>
+              </>
+            ) : null;
+          })()}
+          <div style={{ fontSize: 13, fontWeight: 700, color: "var(--muted)", marginTop: 12 }}>
+            CATEGORY GUIDE RANGE — CONFIDENCE: LOW
           </div>
           <div style={{ fontSize: 28, fontWeight: 900, marginTop: 4 }}>
-            {formatPrice(estimate.lowCents)} – {formatPrice(estimate.highCents)}
+            {formatGuidePrice(estimate.lowCents)} – {formatGuidePrice(estimate.highCents)}
           </div>
           <p className="muted" style={{ marginTop: 8 }}>
-            This is an instant estimate and a guide only, not a guarantee.
-            The real price depends on the exact item, its condition, and
-            what buyers are willing to pay.
+            {estimate.basis} A guide only, not a guarantee.
           </p>
+          <h3 style={{ marginTop: 16 }}>Check real sold prices</h3>
+          <p className="muted" style={{ fontSize: 14 }}>
+            Sold is not asking. Match condition and completeness, include
+            shipping, prefer the last 90 days, and trust the median — ignore
+            the highest outlier.
+          </p>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 8 }}>
+            {compSearchLinks([brand, model, title].filter(Boolean).join(" ")).map((l) => (
+              <a key={l.label} className="btn ghost" href={l.url} target="_blank" rel="noreferrer">
+                {l.label} ↗
+              </a>
+            ))}
+          </div>
           {askingNote && <p style={{ marginTop: 8 }}>{askingNote}</p>}
           <h3 style={{ marginTop: 16 }}>What moves the value</h3>
           <ul style={{ margin: "8px 0 0", paddingLeft: 20, display: "grid", gap: 6 }}>
@@ -291,8 +385,9 @@ export default function AppraiseForm({ signedIn }: { signedIn: boolean }) {
             <h3 style={{ marginTop: 0 }}>AI appraisal</h3>
             <p className="muted" style={{ fontSize: 14 }}>
               The guide above uses typical prices for the category. The AI
-              reads your title and description and gives a sharper range
-              for this exact item.
+              reads your title, brand, model, and description and estimates
+              a range from its market knowledge — it cannot see live sold
+              listings, so treat it as a sharper guide, not proof.
             </p>
             {aiState === "idle" && (
               <button

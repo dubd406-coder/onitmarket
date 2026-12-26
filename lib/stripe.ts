@@ -29,7 +29,10 @@ import Stripe from "stripe";
  * stays server-only; the client never sees it.
  */
 export function getPlatformFeePercent(): number {
-  const raw = Number(process.env.PLATFORM_FEE_PERCENT);
+  // Empty string must not become 0 (Number("") === 0) — a blank env
+  // var in Vercel would silently zero the platform fee.
+  const value = process.env.PLATFORM_FEE_PERCENT?.trim();
+  const raw = value ? Number(value) : NaN;
   if (Number.isFinite(raw) && raw >= 0 && raw <= 100) return raw;
   throw new Error(
     "PLATFORM_FEE_PERCENT is not set. Set it in .env.local or in the Vercel env vars.",

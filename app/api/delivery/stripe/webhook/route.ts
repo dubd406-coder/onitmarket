@@ -78,8 +78,17 @@ export async function POST(request: Request) {
     );
   }
 
-  if (event.type === "checkout.session.completed") {
+  if (
+    event.type === "checkout.session.completed" ||
+    event.type === "checkout.session.async_payment_succeeded"
+  ) {
     const session = event.data.object as Stripe.Checkout.Session;
+
+    // Async methods can complete unpaid — never place an order or
+    // settle a counter-offer until Stripe says the money moved.
+    if (session.payment_status !== "paid") {
+      return NextResponse.json({ received: true, unpaid: true });
+    }
 
     // Counter-offer difference payment: the customer accepted a
     // courier's offer up and paid the extra. Assign the leg at the

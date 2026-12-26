@@ -1,3 +1,4 @@
+import { CRYPTO_EXCLUDED } from "@/lib/stablecoin";
 import { NextResponse } from "next/server";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
 import { getAppraisalPriceCents } from "@/lib/appraisal";
@@ -138,6 +139,8 @@ export async function POST(
   try {
     session = await stripe.checkout.sessions.create({
       mode: "payment",
+      // Card-only until stablecoin is deliberately enabled (lib/stablecoin.ts).
+      ...CRYPTO_EXCLUDED,
       line_items: [
         {
           price_data: {

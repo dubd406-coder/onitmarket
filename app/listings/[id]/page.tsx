@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCurrentUser, getServerSupabase, isSupabaseConfigured } from "@/lib/supabase-server";
 import { isStripeConfigured } from "@/lib/stripe";
+import { isStablecoinCheckoutEnabled } from "@/lib/stablecoin";
 import { getPromotionDays, getPromotionPriceCents, isPromoted } from "@/lib/promotions";
 import {
   DEMO_ART,
@@ -500,6 +501,7 @@ export default async function ListingDetailPage({
                             secure checkout with Stripe.
                           </p>
                           <PayNowButton
+                            stablecoinEnabled={isStablecoinCheckoutEnabled()}
                             listingId={listing.id}
                             label={`Buy now — ${formatPrice(listing.price_cents)}`}
                           />
@@ -690,6 +692,7 @@ export default async function ListingDetailPage({
                                   </p>
                                 ) : listing.seller?.stripe_onboarding_complete ? (
                                   <PayNowButton
+                                    stablecoinEnabled={isStablecoinCheckoutEnabled()}
                                     listingId={listing.id}
                                     label={`Pay now — ${formatPrice(winningBid.amount_cents)}`}
                                   />

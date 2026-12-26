@@ -12,14 +12,16 @@
  * fall back to the free guide (see lib/appraisal.ts) instead of
  * erroring.
  *
- * Model: gpt-4o-mini by default — cheap (pennies per call). Set
- * OPENAI_MODEL=gpt-4o for better vision accuracy on photo
- * appraisals — it costs more per call. Detailed appraisals are
+ * Model: gpt-6-luna by default — cheap (fractions of a cent per
+ * call). Set OPENAI_MODEL to override. Detailed appraisals are
  * free to visitors, so the cost is covered by the sale, not a fee.
  */
 
 const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
-const DEFAULT_MODEL = "gpt-4o-mini";
+// gpt-4o-mini shuts down Jan 14, 2027 (OpenAI deprecations page,
+// checked Dec 25, 2026); gpt-6-luna is OpenAI's recommended
+// replacement and is cheaper per token.
+const DEFAULT_MODEL = "gpt-6-luna";
 const TIMEOUT_MS = 30_000;
 
 /** Thrown when no API key is configured (callers treat as "unavailable"). */
@@ -46,6 +48,8 @@ export interface ChatCompletionInput {
   json?: boolean;
   /** Optional image URL for the model to look at (vision). */
   imageUrl?: string;
+  /** Hard cap on output tokens (cost circuit-breaker). */
+  maxTokens?: number;
 }
 
 /**
@@ -59,6 +63,7 @@ export async function chatCompletion({
   user,
   json,
   imageUrl,
+  maxTokens = 1000,
 }: ChatCompletionInput): Promise<string> {
   const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) throw new AiUnavailableError();
@@ -85,6 +90,7 @@ export async function chatCompletion({
           { role: "system", content: system },
           { role: "user", content: userContent },
         ],
+        max_completion_tokens: maxTokens,
         ...(json ? { response_format: { type: "json_object" } } : {}),
       }),
       signal: controller.signal,

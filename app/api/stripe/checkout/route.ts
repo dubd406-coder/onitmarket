@@ -6,12 +6,21 @@ import {
   isSupabaseConfigured,
 } from "@/lib/supabase-server";
 import type { Listing } from "@/lib/types";
+import {
+  CRYPTO_EXCLUDED,
+  STABLECOIN_MAX_AMOUNT_CENTS,
+  isStablecoinCheckoutEnabled,
+} from "@/lib/stablecoin";
 
 export const dynamic = "force-dynamic";
 
 /**
  * POST /api/stripe/checkout — start a card payment for a listing.
- * Body: { listing_id }.
+ * Body: { listing_id, payment_method?: "card" | "stablecoin" }.
+ * Stablecoin (USDC via Stripe, settles USD) is behind
+ * STABLECOIN_CHECKOUT_ENABLED (default OFF, see lib/stablecoin.ts);
+ * card checkout explicitly excludes crypto so a future Stripe
+ * capability approval cannot auto-enable it.
  *
  * - Sale listings: buyer pays the list price.
  * - Auctions: only the winning bidder may pay, for the winning bid.
@@ -46,9 +55,11 @@ export async function POST(request: Request) {
   }
 
   let listingId: string;
+  let paymentMethod: "card" | "stablecoin" = "card";
   try {
     const body = await request.json();
     listingId = String(body.listing_id ?? "");
+    if (body.payment_method === "stablecoin") paymentMethod = "stablecoin";
   } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
@@ -211,6 +222,45 @@ export async function POST(request: Request) {
     );
   }
 
+  if (paymentMethod === "stablecoin") {
+    if (!isStablecoinCheckoutEnabled()) {
+      return NextResponse.json(
+        { error: "Stablecoin checkout isn't available yet. Pay by card instead." },
+        { status: 503 }
+      );
+    }
+    if ((listing.currency ?? "USD").toUpperCase() !== "USD") {
+      return NextResponse.json(
+        { error: "Stablecoin checkout is USD only. Pay by card instead." },
+        { status: 400 }
+      );
+    }
+    if (amountCents > STABLECOIN_MAX_AMOUNT_CENTS) {
+      return NextResponse.json(
+        { error: "Stablecoin checkout is limited to $10,000. Pay by card instead." },
+        { status: 400 }
+      );
+    }
+    // Each seller's connected account needs crypto_payments active.
+    try {
+      const sellerAccount = await stripe.accounts.retrieve(sellerAccountId);
+      const cryptoStatus = (
+        sellerAccount.capabilities as Record<string, string> | undefined
+      )?.crypto_payments;
+      if (cryptoStatus !== "active") {
+        return NextResponse.json(
+          { error: "This seller can't take stablecoin yet. Pay by card instead." },
+          { status: 400 }
+        );
+      }
+    } catch {
+      return NextResponse.json(
+        { error: "Couldn't verify stablecoin for this seller. Pay by card instead." },
+        { status: 502 }
+      );
+    }
+  }
+
   const feeCents = platformFeeCents(amountCents);
   const sellerCents = amountCents - feeCents;
   const currency = (listing.currency ?? "USD").toLowerCase();
@@ -243,6 +293,9 @@ export async function POST(request: Request) {
   try {
     session = await stripe.checkout.sessions.create({
       mode: "payment",
+      ...(paymentMethod === "stablecoin"
+        ? { payment_method_types: ["crypto" as const] }
+        : CRYPTO_EXCLUDED),
       // Collect the buyer's mailing address at checkout (Phase 2b):
       // it is the confirmed address the seller ships to, and
       // tracking + this address together are the shipment proof
@@ -268,6 +321,7 @@ export async function POST(request: Request) {
         listing_id: listing.id,
         buyer_id: user.id,
         seller_id: listing.seller_id,
+        payment_rail: paymentMethod,
       },
       success_url: `${origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/checkout/cancel?listing_id=${listing.id}`,

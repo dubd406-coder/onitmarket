@@ -2,15 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { getBrowserSupabase } from "@/lib/supabase-client";
 import type { OrderStatus, PayoutStatus } from "@/lib/types";
 
 /**
  * Status buttons on the order detail page. Only the valid next step
  * is offered, and only to the side that may take it:
  *   paid → shipped      (seller, with carrier + tracking — Phase 2b)
- *   shipped → delivered (seller)
- *   delivered → completed (buyer or seller)
+ *   shipped → delivered (buyer confirms receipt)
+ *   delivered → completed (buyer)
  *
  * Shipping is the payout trigger (Phase 2b): the ship form calls
  * /api/orders/[id]/ship, which records tracking, marks the order
@@ -18,9 +17,9 @@ import type { OrderStatus, PayoutStatus } from "@/lib/types";
  * (verified + a completed deal). A new seller's payout stays held
  * until the order is completed — the "Mark completed" step then
  * calls /api/orders/[id]/release-payout, which releases it.
- * Delivered/completed flips still go through the browser client, so
- * the orders RLS update policy (buyer or seller) is what permits
- * them.
+ * Delivered/completed go through /api/orders/[id]/status, which
+ * only allows the buyer — a seller cannot self-complete a deal and
+ * release a first-deal payout.
  */
 const CARRIERS = ["USPS", "UPS", "FedEx", "DHL", "Other", "Local pickup"];
 
@@ -52,36 +51,27 @@ export default function OrderStatusActions({
   async function setStatus(next: OrderStatus) {
     setError("");
     setNote("");
-    const supabase = getBrowserSupabase();
-    if (!supabase) {
-      setError("Supabase isn't connected yet.");
-      return;
-    }
     setBusy(true);
-    const { error } = await supabase
-      .from("orders")
-      .update({ status: next })
-      .eq("id", orderId);
-    if (error) {
+    let payoutMessage = "";
+    try {
+      const res = await fetch(`/api/orders/${orderId}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: next }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setBusy(false);
+        setError(String(data.error ?? "Couldn't update the order."));
+        return;
+      }
+      if (data.payout_message) payoutMessage = String(data.payout_message);
+    } catch {
       setBusy(false);
-      setError(error.message);
+      setError("Couldn't reach the server — try again.");
       return;
     }
-    // Completing the deal lifts the first-deal hold — try to release
-    // the payout now (a no-op when it was already released).
-    if (next === "completed") {
-      try {
-        const res = await fetch(`/api/orders/${orderId}/release-payout`, {
-          method: "POST",
-        });
-        const data = await res.json().catch(() => ({}));
-        if (data.payout_message) setNote(String(data.payout_message));
-        else if (!res.ok && data.error) setNote(String(data.error));
-      } catch {
-        // Payout stays held; the seller can retry from the order page.
-        setNote("Order completed. The payout can be released from this page.");
-      }
-    }
+    if (payoutMessage) setNote(payoutMessage);
     setBusy(false);
     router.refresh();
   }
@@ -138,9 +128,8 @@ export default function OrderStatusActions({
   }
 
   const showShip = isSeller && status === "paid";
-  const showDelivered = isSeller && status === "shipped";
-  const showCompleted =
-    (isBuyer || isSeller) && status === "delivered";
+  const showDelivered = isBuyer && status === "shipped";
+  const showCompleted = isBuyer && status === "delivered";
   const showRelease =
     isSeller &&
     (payoutStatus === "held" || payoutStatus === "failed") &&
@@ -171,7 +160,7 @@ export default function OrderStatusActions({
             disabled={busy}
             onClick={() => setStatus("delivered")}
           >
-            Mark delivered
+            Confirm delivered
           </button>
         )}
         {showCompleted && (

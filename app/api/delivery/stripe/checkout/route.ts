@@ -1,3 +1,4 @@
+import { CRYPTO_EXCLUDED } from "@/lib/stablecoin";
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
@@ -284,6 +285,8 @@ export async function POST(request: Request) {
   try {
     session = await stripe.checkout.sessions.create({
       mode: "payment",
+      // Card-only until stablecoin is deliberately enabled (lib/stablecoin.ts).
+      ...CRYPTO_EXCLUDED,
       shipping_address_collection: { allowed_countries: ["US"] },
       line_items: lineItems,
       metadata: {
