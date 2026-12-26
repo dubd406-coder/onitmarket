@@ -1,16 +1,27 @@
 import Link from "next/link";
+import UsernameField from "@/components/UsernameField";
 
 /**
  * Sign-up page. The form POSTs to /api/auth/sign-up (a server route
  * handler) so the session cookie is set on the response and survives
  * navigation — see app/api/auth/sign-up/route.ts.
+ *
+ * No HTML pattern on the username: phone keyboards autocapitalize and
+ * people type spaces/hyphens, and a pattern silently blocks submit
+ * with no visible reason. The server normalizes instead, and the
+ * rules + live availability show under the field.
  */
 export default async function SignUpPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; sent?: string; email?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    sent?: string;
+    email?: string;
+    username?: string;
+  }>;
 }) {
-  const { error, sent, email } = await searchParams;
+  const { error, sent, email, username } = await searchParams;
 
   if (sent) {
     return (
@@ -19,8 +30,16 @@ export default async function SignUpPage({
           <div className="card auth-card">
             <h2>Check your inbox</h2>
             <p className="muted">
-              We sent a confirmation email to <strong>{email}</strong>. Click
-              the link in it to finish creating your account, then sign in.
+              We sent a confirmation email to <strong>{email}</strong>. Tap
+              the link in it to finish creating your account
+              {username ? (
+                <>
+                  {" "}
+                  as <strong>{username}</strong>
+                </>
+              ) : null}
+              , then sign in. No email after a few minutes? Check spam, then
+              sign up again with the same details to resend it.
             </p>
             <p>
               <Link className="btn" href="/auth/sign-in">
@@ -44,21 +63,26 @@ export default async function SignUpPage({
             buy or sell without anyone knowing it&apos;s you.
           </p>
           <form className="form" method="post" action="/api/auth/sign-up">
-            <label>
-              Username
-              <input
-                name="username"
-                placeholder="your_username"
-                required
-                autoComplete="username"
-                pattern="[a-z0-9_]{3,30}"
-                title="3–30 characters: lowercase letters, numbers, and underscores only."
-                style={{ textTransform: "lowercase" }}
-              />
-            </label>
+            <UsernameField defaultValue={username ?? ""} />
             <label>
               Email
-              <input type="email" name="email" required autoComplete="email" />
+              <input
+                type="email"
+                name="email"
+                required
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                defaultValue={email ?? ""}
+                placeholder="you@example.com"
+              />
+              <span
+                className="muted"
+                style={{ display: "block", fontSize: 13, fontWeight: 400, marginTop: 4 }}
+              >
+                Your confirmation link goes here. It stays private.
+              </span>
             </label>
             <label>
               Password
@@ -69,8 +93,18 @@ export default async function SignUpPage({
                 minLength={8}
                 autoComplete="new-password"
               />
+              <span
+                className="muted"
+                style={{ display: "block", fontSize: 13, fontWeight: 400, marginTop: 4 }}
+              >
+                At least 8 characters.
+              </span>
             </label>
-            {error && <p className="form-error">{error}</p>}
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
             <button className="btn" type="submit">
               Create account
             </button>

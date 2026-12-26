@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase-server";
+import { normalizeUsername, USERNAME_MAX } from "@/lib/username";
 
 /**
  * GET /auth/callback — handles the OAuth and email-confirmation redirect.
@@ -9,7 +10,12 @@ import { getServerSupabase } from "@/lib/supabase-server";
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/dashboard";
+  const rawNext = searchParams.get("next") ?? "/dashboard";
+  // Only same-site paths — never an open redirect off the callback.
+  const next =
+    rawNext.startsWith("/") && !rawNext.startsWith("//")
+      ? rawNext
+      : "/dashboard";
 
   if (code) {
     const supabase = await getServerSupabase();
@@ -20,13 +26,12 @@ export async function GET(request: Request) {
         // (e.g. for Google sign-ins, where the username comes from email).
         // The username is the only name ever shown on the site — never
         // the real name from Google. Only the username goes in here.
-        const username = (
-          (data.user.user_metadata?.username as string | undefined) ??
-          data.user.email?.split("@")[0] ??
-          `user-${data.user.id.slice(0, 8)}`
-        )
-          .toLowerCase()
-          .replace(/[^a-z0-9_]/g, "_");
+        const username =
+          normalizeUsername(
+            (data.user.user_metadata?.username as string | undefined) ??
+              data.user.email?.split("@")[0] ??
+              ""
+          ).slice(0, USERNAME_MAX) || `user_${data.user.id.slice(0, 8)}`;
         await supabase.from("profiles").upsert(
           {
             id: data.user.id,
