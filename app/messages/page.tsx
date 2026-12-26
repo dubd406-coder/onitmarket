@@ -41,7 +41,7 @@ export default function MessagesPage() {
 
     const { data, error } = await supabase
       .from("messages")
-      .select("*, sender:profiles!messages_sender_id_fkey(*), recipient:profiles!messages_recipient_id_fkey(*), listing:listings(*)")
+      .select("*, sender:profiles!messages_sender_id_fkey(id, username, display_name, avatar_url, stripe_onboarding_complete), recipient:profiles!messages_recipient_id_fkey(id, username, display_name, avatar_url, stripe_onboarding_complete), listing:listings(*)")
       .or(`sender_id.eq.${me},recipient_id.eq.${me}`)
       .order("created_at", { ascending: true });
 

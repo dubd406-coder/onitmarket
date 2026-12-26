@@ -273,7 +273,7 @@ async function claimMoneyWinner(
 
   const { data: winnerProfile } = await service
     .from("profiles")
-    .select("*")
+    .select("id, username, display_name, avatar_url, stripe_onboarding_complete")
     .eq("id", winner.bidder_id)
     .single();
 
@@ -331,7 +331,7 @@ export async function pickAuctionWinner(
 
   const { data: bidRow, error: bidError } = await service
     .from("bids")
-    .select("*, bidder:profiles(*)")
+    .select("*, bidder:profiles(id, username, display_name, avatar_url, stripe_onboarding_complete)")
     .eq("id", bidId)
     .eq("listing_id", listingId)
     .single();
@@ -480,7 +480,7 @@ export async function acceptBidEarly(
 
   const { data: bidRow, error: bidError } = await service
     .from("bids")
-    .select("*, bidder:profiles(*)")
+    .select("*, bidder:profiles(id, username, display_name, avatar_url, stripe_onboarding_complete)")
     .eq("id", bidId)
     .eq("listing_id", listingId)
     .single();

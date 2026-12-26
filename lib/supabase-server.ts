@@ -59,7 +59,9 @@ export async function getCurrentProfile() {
   if (!supabase || !user) return null;
   const { data } = await supabase
     .from("profiles")
-    .select("*")
+    .select(
+      "id, username, display_name, avatar_url, bio, location, cover_url, show_real_name, profile_public, stripe_onboarding_complete, completed_deals_count, created_at"
+    )
     .eq("id", user.id)
     .single();
   return data;

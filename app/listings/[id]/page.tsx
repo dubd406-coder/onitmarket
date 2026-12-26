@@ -55,14 +55,14 @@ async function getListing(id: string): Promise<Listing | null> {
   if (!supabase) return null;
   const { data, error } = await supabase
     .from("listings")
-    .select("*, category:categories(*), seller:profiles!listings_seller_id_fkey(*), photos:listing_photos(*), winner:profiles!listings_auction_winner_id_fkey(*)")
+    .select("*, category:categories(*), seller:profiles!listings_seller_id_fkey(id, username, display_name, avatar_url, stripe_onboarding_complete), photos:listing_photos(*), winner:profiles!listings_auction_winner_id_fkey(id, username, display_name, avatar_url, stripe_onboarding_complete)")
     .eq("id", id)
     .single();
   if (!error && data) return data as unknown as Listing;
   // Fallback when migration 002 hasn't been applied yet (no winner join).
   const retry = await supabase
     .from("listings")
-    .select("*, category:categories(*), seller:profiles!listings_seller_id_fkey(*), photos:listing_photos(*)")
+    .select("*, category:categories(*), seller:profiles!listings_seller_id_fkey(id, username, display_name, avatar_url, stripe_onboarding_complete), photos:listing_photos(*)")
     .eq("id", id)
     .single();
   if (retry.error || !retry.data) return null;
@@ -78,7 +78,7 @@ async function getBids(listingId: string, job = false): Promise<Bid[]> {
   if (!supabase) return [];
   const { data } = await supabase
     .from("bids")
-    .select("*, bidder:profiles(*)")
+    .select("*, bidder:profiles(id, username, display_name, avatar_url, stripe_onboarding_complete)")
     .eq("listing_id", listingId)
     // Job auctions: lowest quote first. Everything else: top cash first.
     .order("amount_cents", { ascending: job })
@@ -95,7 +95,7 @@ async function getTrades(listingId: string): Promise<TradeProposal[]> {
   if (!supabase) return [];
   const { data } = await supabase
     .from("trade_proposals")
-    .select("*, proposer:profiles(*)")
+    .select("*, proposer:profiles(id, username, display_name, avatar_url, stripe_onboarding_complete)")
     .eq("listing_id", listingId)
     .order("created_at", { ascending: false });
   return (data ?? []) as unknown as TradeProposal[];
@@ -148,7 +148,7 @@ export default async function ListingDetailPage({
     const supabase = (await getServerSupabase())!;
     const { data } = await supabase
       .from("offers")
-      .select("*, listing:listings(*), buyer:profiles(*)")
+      .select("*, listing:listings(*), buyer:profiles(id, username, display_name, avatar_url, stripe_onboarding_complete)")
       .eq("listing_id", listing.id)
       .eq("buyer_id", user.id)
       .order("created_at", { ascending: false })

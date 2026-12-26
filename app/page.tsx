@@ -21,7 +21,7 @@ async function getFeaturedListings(): Promise<Listing[]> {
     // among the 6 newest still gets its top spot (Phase 5C).
     const { data, error } = await supabase
       .from("listings")
-      .select("*, category:categories(*), seller:profiles!listings_seller_id_fkey(*), photos:listing_photos(*)")
+      .select("*, category:categories(*), seller:profiles!listings_seller_id_fkey(id, username, display_name, avatar_url, stripe_onboarding_complete), photos:listing_photos(*)")
       .eq("status", "active")
       .order("created_at", { ascending: false })
       .limit(20);
@@ -41,7 +41,7 @@ async function getFreeListings(): Promise<Listing[]> {
     if (!supabase) return DEMO_LISTINGS.filter(isFreeListing);
     const { data, error } = await supabase
       .from("listings")
-      .select("*, category:categories(*), seller:profiles!listings_seller_id_fkey(*), photos:listing_photos(*)")
+      .select("*, category:categories(*), seller:profiles!listings_seller_id_fkey(id, username, display_name, avatar_url, stripe_onboarding_complete), photos:listing_photos(*)")
       .eq("status", "active")
       .eq("listing_type", "sale")
       .eq("price_cents", 0)

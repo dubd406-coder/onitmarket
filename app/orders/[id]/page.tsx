@@ -34,7 +34,7 @@ export default async function OrderDetailPage({
 
   const { data, error } = await supabase
     .from("orders")
-    .select("*, listing:listings(*), buyer:profiles!orders_buyer_id_fkey(*), seller:profiles!orders_seller_id_fkey(*)")
+    .select("*, listing:listings(*), buyer:profiles!orders_buyer_id_fkey(id, username, display_name, avatar_url, stripe_onboarding_complete), seller:profiles!orders_seller_id_fkey(id, username, display_name, avatar_url, stripe_onboarding_complete)")
     .eq("id", id)
     .single();
   // RLS only lets the buyer or seller read the order — everyone else
@@ -85,7 +85,7 @@ export default async function OrderDetailPage({
       } else if (attempt.payoutStatus !== payoutStatus) {
         const { data: fresh } = await supabase
           .from("orders")
-          .select("*, listing:listings(*), buyer:profiles!orders_buyer_id_fkey(*), seller:profiles!orders_seller_id_fkey(*)")
+          .select("*, listing:listings(*), buyer:profiles!orders_buyer_id_fkey(id, username, display_name, avatar_url, stripe_onboarding_complete), seller:profiles!orders_seller_id_fkey(id, username, display_name, avatar_url, stripe_onboarding_complete)")
           .eq("id", id)
           .single();
         if (fresh) {

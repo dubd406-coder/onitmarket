@@ -29,7 +29,7 @@ export default async function OrdersPage() {
   // setup hint instead of crashing.
   const { data, error } = await supabase
     .from("orders")
-    .select("*, listing:listings(*), buyer:profiles!orders_buyer_id_fkey(*), seller:profiles!orders_seller_id_fkey(*)")
+    .select("*, listing:listings(*), buyer:profiles!orders_buyer_id_fkey(id, username, display_name, avatar_url, stripe_onboarding_complete), seller:profiles!orders_seller_id_fkey(id, username, display_name, avatar_url, stripe_onboarding_complete)")
     .or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`)
     .order("created_at", { ascending: false });
   if (error) {

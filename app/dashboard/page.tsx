@@ -49,7 +49,7 @@ export default async function DashboardPage({
 
   const { data: receivedOffers } = await supabase
     .from("offers")
-    .select("*, listing:listings!inner(*), buyer:profiles(*)")
+    .select("*, listing:listings!inner(*), buyer:profiles(id, username, display_name, avatar_url, stripe_onboarding_complete)")
     .eq("listing.seller_id", user.id)
     .order("created_at", { ascending: false })
     .limit(10);
@@ -74,14 +74,14 @@ export default async function DashboardPage({
 
   const { data: receivedTrades } = await supabase
     .from("trade_proposals")
-    .select("*, listing:listings!inner(*), proposer:profiles(*)")
+    .select("*, listing:listings!inner(*), proposer:profiles(id, username, display_name, avatar_url, stripe_onboarding_complete)")
     .eq("listing.seller_id", user.id)
     .order("created_at", { ascending: false })
     .limit(5);
 
   const { data: madeTrades } = await supabase
     .from("trade_proposals")
-    .select("*, listing:listings(*), proposer:profiles(*)")
+    .select("*, listing:listings(*), proposer:profiles(id, username, display_name, avatar_url, stripe_onboarding_complete)")
     .eq("proposer_id", user.id)
     .order("created_at", { ascending: false })
     .limit(5);

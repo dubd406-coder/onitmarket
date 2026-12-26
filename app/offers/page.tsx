@@ -29,25 +29,25 @@ export default async function OffersPage() {
 
   const { data: received } = await supabase
     .from("offers")
-    .select("*, listing:listings!inner(*), buyer:profiles(*)")
+    .select("*, listing:listings!inner(*), buyer:profiles(id, username, display_name, avatar_url, stripe_onboarding_complete)")
     .eq("listing.seller_id", user.id)
     .order("created_at", { ascending: false });
 
   const { data: made } = await supabase
     .from("offers")
-    .select("*, listing:listings(*), buyer:profiles(*)")
+    .select("*, listing:listings(*), buyer:profiles(id, username, display_name, avatar_url, stripe_onboarding_complete)")
     .eq("buyer_id", user.id)
     .order("created_at", { ascending: false });
 
   const { data: tradesReceived } = await supabase
     .from("trade_proposals")
-    .select("*, listing:listings!inner(*), proposer:profiles(*)")
+    .select("*, listing:listings!inner(*), proposer:profiles(id, username, display_name, avatar_url, stripe_onboarding_complete)")
     .eq("listing.seller_id", user.id)
     .order("created_at", { ascending: false });
 
   const { data: tradesMade } = await supabase
     .from("trade_proposals")
-    .select("*, listing:listings(*), proposer:profiles(*)")
+    .select("*, listing:listings(*), proposer:profiles(id, username, display_name, avatar_url, stripe_onboarding_complete)")
     .eq("proposer_id", user.id)
     .order("created_at", { ascending: false });
 
@@ -59,7 +59,7 @@ export default async function OffersPage() {
     myProposalIds.length > 0
       ? await supabase
           .from("trade_proposals")
-          .select("*, listing:listings(*), proposer:profiles(*)")
+          .select("*, listing:listings(*), proposer:profiles(id, username, display_name, avatar_url, stripe_onboarding_complete)")
           .in("counter_of", myProposalIds)
           .order("created_at", { ascending: false })
       : { data: [] };
